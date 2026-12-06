@@ -1,20 +1,20 @@
 from src.db import get_cursor
 
 
-def criar(cpf, nome, email, data_nascimento, telefone=None, endereco=None):
+def criar(cpf, nome, data_nascimento=None, email=None, telefone=None, login=None, senha=None):
     sql = """
-        INSERT INTO universidade.usuario (cpf, nome, email, data_nascimento, telefone, endereco)
-        VALUES (%s, %s, %s, %s, %s, %s)
-        RETURNING cpf, nome, email, data_nascimento, telefone, endereco;
+        INSERT INTO universidade.usuario (cpf, nome, data_nascimento, email, telefone, login, senha)
+        VALUES (%s, %s, %s, %s, %s, %s, %s)
+        RETURNING cpf, nome, data_nascimento, email, telefone, login, senha;
     """
     with get_cursor() as cur:
-        cur.execute(sql, (cpf, nome, email, data_nascimento, telefone, endereco))
+        cur.execute(sql, (cpf, nome, data_nascimento, email, telefone, login, senha))
         return dict(cur.fetchone())
 
 
 def listar():
     sql = """
-        SELECT cpf, nome, email, data_nascimento, telefone, endereco
+        SELECT cpf, nome, data_nascimento, email, telefone, login
         FROM universidade.usuario
         ORDER BY nome;
     """
@@ -25,7 +25,7 @@ def listar():
 
 def buscar_por_cpf(cpf):
     sql = """
-        SELECT cpf, nome, email, data_nascimento, telefone, endereco
+        SELECT cpf, nome, data_nascimento, email, telefone, login, senha
         FROM universidade.usuario
         WHERE cpf = %s;
     """
@@ -35,13 +35,14 @@ def buscar_por_cpf(cpf):
         return dict(row) if row else None
 
 
-def atualizar(cpf, nome=None, email=None, data_nascimento=None, telefone=None, endereco=None):
+def atualizar(cpf, nome=None, data_nascimento=None, email=None, telefone=None, login=None, senha=None):
     campos = {
         "nome": nome,
-        "email": email,
         "data_nascimento": data_nascimento,
+        "email": email,
         "telefone": telefone,
-        "endereco": endereco,
+        "login": login,
+        "senha": senha,
     }
     sets = []
     valores = []
@@ -58,7 +59,7 @@ def atualizar(cpf, nome=None, email=None, data_nascimento=None, telefone=None, e
         UPDATE universidade.usuario
         SET {", ".join(sets)}
         WHERE cpf = %s
-        RETURNING cpf, nome, email, data_nascimento, telefone, endereco;
+        RETURNING cpf, nome, data_nascimento, email, telefone, login, senha;
     """
     with get_cursor() as cur:
         cur.execute(sql, tuple(valores))

@@ -1,48 +1,72 @@
 from src.db import get_cursor
 
 
-def criar(cpf, nome, tipo_jornada, formacao, salario, cod_depto):
+def criar(
+    mat_professor,
+    cpf=None,
+    departamento=None,
+    formacao=None,
+    data_admissao=None,
+    tipo_jornada_trabalho=None,
+    salario=None,
+):
     sql = """
-        INSERT INTO universidade.professor (cpf, nome, tipo_jornada, formacao, salario, cod_depto)
-        VALUES (%s, %s, %s, %s, %s, %s)
-        RETURNING cpf, nome, tipo_jornada, formacao, salario, cod_depto;
+        INSERT INTO universidade.professor
+            (mat_professor, cpf, departamento, formacao, data_admissao, tipo_jornada_trabalho, salario)
+        VALUES (%s, %s, %s, %s, %s, %s, %s)
+        RETURNING mat_professor, cpf, departamento, formacao, data_admissao, tipo_jornada_trabalho, salario;
     """
     with get_cursor() as cur:
-        cur.execute(sql, (cpf, nome, tipo_jornada, formacao, salario, cod_depto))
+        cur.execute(
+            sql,
+            (mat_professor, cpf, departamento, formacao, data_admissao, tipo_jornada_trabalho, salario),
+        )
         return dict(cur.fetchone())
 
 
 def listar():
     sql = """
-        SELECT p.cpf, p.nome, p.tipo_jornada, p.formacao, p.salario, p.cod_depto, d.nome AS departamento
+        SELECT p.mat_professor, p.cpf, u.nome, p.departamento, p.formacao,
+               p.data_admissao, p.tipo_jornada_trabalho, p.salario
         FROM universidade.professor p
-        JOIN universidade.departamento d ON d.cod_depto = p.cod_depto
-        ORDER BY p.nome;
+        LEFT JOIN universidade.usuario u ON u.cpf = p.cpf
+        ORDER BY p.mat_professor;
     """
     with get_cursor() as cur:
         cur.execute(sql)
         return [dict(row) for row in cur.fetchall()]
 
 
-def buscar_por_cpf(cpf):
+def buscar_por_matricula(mat_professor):
     sql = """
-        SELECT cpf, nome, tipo_jornada, formacao, salario, cod_depto
-        FROM universidade.professor
-        WHERE cpf = %s;
+        SELECT p.mat_professor, p.cpf, u.nome, p.departamento, p.formacao,
+               p.data_admissao, p.tipo_jornada_trabalho, p.salario
+        FROM universidade.professor p
+        LEFT JOIN universidade.usuario u ON u.cpf = p.cpf
+        WHERE p.mat_professor = %s;
     """
     with get_cursor() as cur:
-        cur.execute(sql, (cpf,))
+        cur.execute(sql, (mat_professor,))
         row = cur.fetchone()
         return dict(row) if row else None
 
 
-def atualizar(cpf, nome=None, tipo_jornada=None, formacao=None, salario=None, cod_depto=None):
+def atualizar(
+    mat_professor,
+    cpf=None,
+    departamento=None,
+    formacao=None,
+    data_admissao=None,
+    tipo_jornada_trabalho=None,
+    salario=None,
+):
     campos = {
-        "nome": nome,
-        "tipo_jornada": tipo_jornada,
+        "cpf": cpf,
+        "departamento": departamento,
         "formacao": formacao,
+        "data_admissao": data_admissao,
+        "tipo_jornada_trabalho": tipo_jornada_trabalho,
         "salario": salario,
-        "cod_depto": cod_depto,
     }
     sets = []
     valores = []
@@ -52,14 +76,14 @@ def atualizar(cpf, nome=None, tipo_jornada=None, formacao=None, salario=None, co
             valores.append(valor)
 
     if not sets:
-        return buscar_por_cpf(cpf)
+        return buscar_por_matricula(mat_professor)
 
-    valores.append(cpf)
+    valores.append(mat_professor)
     sql = f"""
         UPDATE universidade.professor
         SET {", ".join(sets)}
-        WHERE cpf = %s
-        RETURNING cpf, nome, tipo_jornada, formacao, salario, cod_depto;
+        WHERE mat_professor = %s
+        RETURNING mat_professor, cpf, departamento, formacao, data_admissao, tipo_jornada_trabalho, salario;
     """
     with get_cursor() as cur:
         cur.execute(sql, tuple(valores))
@@ -67,8 +91,8 @@ def atualizar(cpf, nome=None, tipo_jornada=None, formacao=None, salario=None, co
         return dict(row) if row else None
 
 
-def deletar(cpf):
-    sql = "DELETE FROM universidade.professor WHERE cpf = %s;"
+def deletar(mat_professor):
+    sql = "DELETE FROM universidade.professor WHERE mat_professor = %s;"
     with get_cursor() as cur:
-        cur.execute(sql, (cpf,))
+        cur.execute(sql, (mat_professor,))
         return cur.rowcount > 0

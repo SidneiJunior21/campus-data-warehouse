@@ -1,24 +1,23 @@
 from src.db import get_cursor
 
 
-def criar(cod_disciplina, ano, periodo, codigo_turma, vagas, horario=None, local=None):
+def criar(cod_disc, numero=None, ano=None, semestre=None):
     sql = """
-        INSERT INTO universidade.turma (cod_disciplina, ano, periodo, codigo_turma, horario, local, vagas)
-        VALUES (%s, %s, %s, %s, %s, %s, %s)
-        RETURNING id_turma, cod_disciplina, ano, periodo, codigo_turma, horario, local, vagas;
+        INSERT INTO universidade.turma (cod_disc, numero, ano, semestre)
+        VALUES (%s, %s, %s, %s)
+        RETURNING id_turma, cod_disc, numero, ano, semestre;
     """
     with get_cursor() as cur:
-        cur.execute(sql, (cod_disciplina, ano, periodo, codigo_turma, horario, local, vagas))
+        cur.execute(sql, (cod_disc, numero, ano, semestre))
         return dict(cur.fetchone())
 
 
 def listar():
     sql = """
-        SELECT t.id_turma, t.cod_disciplina, d.nome AS disciplina, t.ano, t.periodo,
-               t.codigo_turma, t.horario, t.local, t.vagas
+        SELECT t.id_turma, t.cod_disc, d.nome AS disciplina, t.numero, t.ano, t.semestre
         FROM universidade.turma t
-        JOIN universidade.disciplina d ON d.cod_disciplina = t.cod_disciplina
-        ORDER BY t.ano DESC, t.periodo DESC, t.cod_disciplina, t.codigo_turma;
+        LEFT JOIN universidade.disciplina d ON d.cod_disc = t.cod_disc
+        ORDER BY t.id_turma;
     """
     with get_cursor() as cur:
         cur.execute(sql)
@@ -27,7 +26,7 @@ def listar():
 
 def buscar_por_id(id_turma):
     sql = """
-        SELECT id_turma, cod_disciplina, ano, periodo, codigo_turma, horario, local, vagas
+        SELECT id_turma, cod_disc, numero, ano, semestre
         FROM universidade.turma
         WHERE id_turma = %s;
     """
@@ -37,15 +36,12 @@ def buscar_por_id(id_turma):
         return dict(row) if row else None
 
 
-def atualizar(id_turma, cod_disciplina=None, ano=None, periodo=None, codigo_turma=None, horario=None, local=None, vagas=None):
+def atualizar(id_turma, cod_disc=None, numero=None, ano=None, semestre=None):
     campos = {
-        "cod_disciplina": cod_disciplina,
+        "cod_disc": cod_disc,
+        "numero": numero,
         "ano": ano,
-        "periodo": periodo,
-        "codigo_turma": codigo_turma,
-        "horario": horario,
-        "local": local,
-        "vagas": vagas,
+        "semestre": semestre,
     }
     sets = []
     valores = []
@@ -62,7 +58,7 @@ def atualizar(id_turma, cod_disciplina=None, ano=None, periodo=None, codigo_turm
         UPDATE universidade.turma
         SET {", ".join(sets)}
         WHERE id_turma = %s
-        RETURNING id_turma, cod_disciplina, ano, periodo, codigo_turma, horario, local, vagas;
+        RETURNING id_turma, cod_disc, numero, ano, semestre;
     """
     with get_cursor() as cur:
         cur.execute(sql, tuple(valores))

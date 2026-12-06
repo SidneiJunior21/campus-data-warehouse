@@ -10,7 +10,20 @@ def inicializar_banco(caminho_sql: Path = SCHEMA_SQL) -> None:
     conn = get_connection()
     try:
         with conn.cursor() as cur:
+            cur.execute("CREATE SCHEMA IF NOT EXISTS universidade;")
             cur.execute(sql)
+            cur.execute(
+                "SELECT setval('universidade.seq_turma', "
+                "COALESCE((SELECT MAX(id_turma) FROM universidade.turma), 0));"
+            )
+            cur.execute(
+                "SELECT setval(pg_get_serial_sequence('universidade.curso', 'idcurso'), "
+                "COALESCE((SELECT MAX(idCurso) FROM universidade.curso), 0));"
+            )
+            cur.execute(
+                "SELECT setval(pg_get_serial_sequence('universidade.vinculo', 'idvinculo'), "
+                "COALESCE((SELECT MAX(idVinculo) FROM universidade.vinculo), 0));"
+            )
         conn.commit()
     except Exception:
         conn.rollback()

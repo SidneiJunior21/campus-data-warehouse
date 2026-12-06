@@ -4,6 +4,15 @@ from tabulate import tabulate
 from src.crud import leciona, professor, turma, usuario
 from src.init_db import inicializar_banco
 
+FORMACOES_MAP = {
+    "graduacao": "Graduação",
+    "graduação": "Graduação",
+    "especializacao": "Especialização",
+    "especialização": "Especialização",
+    "mestrado": "Mestrado",
+    "doutorado": "Doutorado",
+}
+
 
 def exibir_tabela(registros):
     if not registros:
@@ -16,6 +25,14 @@ def exibir_tabela(registros):
 def ler_opcional(prompt):
     valor = input(prompt).strip()
     return valor if valor else None
+
+
+def ler_lista(prompt):
+    valor = input(prompt).strip()
+    if not valor:
+        return None
+    itens = [item.strip() for item in valor.split(",") if item.strip()]
+    return itens if itens else None
 
 
 def ler_int(prompt, opcional=False):
@@ -40,6 +57,12 @@ def ler_float(prompt, opcional=False):
             print("Valor invalido. Digite um numero.")
 
 
+def normalizar_formacao(valor):
+    if not valor:
+        return None
+    return FORMACOES_MAP.get(valor.lower(), valor)
+
+
 def menu_usuario():
     while True:
         print("\n--- USUARIO ---")
@@ -55,35 +78,37 @@ def menu_usuario():
             if op == "1":
                 exibir_tabela(usuario.listar())
             elif op == "2":
-                cpf = input("CPF: ").strip()
+                cpf = ler_int("CPF (somente numeros): ")
                 registro = usuario.buscar_por_cpf(cpf)
                 exibir_tabela([registro] if registro else [])
             elif op == "3":
-                cpf = input("CPF (11 digitos): ").strip()
+                cpf = ler_int("CPF (somente numeros): ")
                 nome = input("Nome: ").strip()
-                email = input("Email: ").strip()
-                data_nasc = input("Data de nascimento (AAAA-MM-DD): ").strip()
-                telefone = ler_opcional("Telefone (opcional): ")
-                endereco = ler_opcional("Endereco (opcional): ")
-                criado = usuario.criar(cpf, nome, email, data_nasc, telefone, endereco)
+                data_nasc = ler_opcional("Data de nascimento (AAAA-MM-DD, opcional): ")
+                emails = ler_lista("Emails separados por virgula (opcional): ")
+                telefones = ler_lista("Telefones separados por virgula (opcional): ")
+                login = ler_opcional("Login (opcional): ")
+                senha = ler_opcional("Senha (opcional): ")
+                criado = usuario.criar(cpf, nome, data_nasc, emails, telefones, login, senha)
                 print("\nUsuario inserido:")
                 exibir_tabela([criado])
             elif op == "4":
-                cpf = input("CPF do usuario a atualizar: ").strip()
+                cpf = ler_int("CPF do usuario a atualizar: ")
                 print("Deixe em branco os campos que nao deseja alterar.")
                 nome = ler_opcional("Novo nome: ")
-                email = ler_opcional("Novo email: ")
                 data_nasc = ler_opcional("Nova data de nascimento (AAAA-MM-DD): ")
-                telefone = ler_opcional("Novo telefone: ")
-                endereco = ler_opcional("Novo endereco: ")
-                atualizado = usuario.atualizar(cpf, nome, email, data_nasc, telefone, endereco)
+                emails = ler_lista("Novos emails separados por virgula: ")
+                telefones = ler_lista("Novos telefones separados por virgula: ")
+                login = ler_opcional("Novo login: ")
+                senha = ler_opcional("Nova senha: ")
+                atualizado = usuario.atualizar(cpf, nome, data_nasc, emails, telefones, login, senha)
                 if atualizado:
                     print("\nUsuario atualizado:")
                     exibir_tabela([atualizado])
                 else:
                     print("\nUsuario nao encontrado.")
             elif op == "5":
-                cpf = input("CPF do usuario a deletar: ").strip()
+                cpf = ler_int("CPF do usuario a deletar: ")
                 if usuario.deletar(cpf):
                     print("\nUsuario removido.")
                 else:
@@ -100,7 +125,7 @@ def menu_professor():
     while True:
         print("\n--- PROFESSOR ---")
         print("1. Listar")
-        print("2. Buscar por CPF")
+        print("2. Buscar por matricula")
         print("3. Inserir")
         print("4. Atualizar")
         print("5. Deletar")
@@ -111,38 +136,44 @@ def menu_professor():
             if op == "1":
                 exibir_tabela(professor.listar())
             elif op == "2":
-                cpf = input("CPF: ").strip()
-                registro = professor.buscar_por_cpf(cpf)
+                mat = input("Matricula do professor (ex: P100): ").strip().upper()
+                registro = professor.buscar_por_matricula(mat)
                 exibir_tabela([registro] if registro else [])
             elif op == "3":
-                cpf = input("CPF (deve existir em usuario): ").strip()
-                nome = input("Nome: ").strip()
-                jornada = input("Tipo de jornada (20h, 40h, DE): ").strip()
-                formacao = input("Formacao (Graduacao, Especializacao, Mestrado, Doutorado): ").strip()
-                salario = ler_float("Salario: ")
-                cod_depto = input("Codigo do departamento (ex: DCOMP): ").strip().upper()
-                criado = professor.criar(cpf, nome, jornada, formacao, salario, cod_depto)
+                mat = input("Matricula do professor (ex: P1600): ").strip().upper()
+                cpf = ler_int("CPF do usuario (opcional): ", opcional=True)
+                depto = ler_opcional("Codigo do departamento (ex: DCOMP, opcional): ")
+                if depto:
+                    depto = depto.upper()
+                formacao = normalizar_formacao(
+                    ler_opcional("Formacao (Graduacao, Especializacao, Mestrado, Doutorado, opcional): ")
+                )
+                data_adm = ler_opcional("Data de admissao (AAAA-MM-DD, opcional): ")
+                jornada = ler_opcional("Tipo de jornada (20h, 40h, DE, opcional): ")
+                salario = ler_float("Salario (opcional): ", opcional=True)
+                criado = professor.criar(mat, cpf, depto, formacao, data_adm, jornada, salario)
                 print("\nProfessor inserido:")
                 exibir_tabela([criado])
             elif op == "4":
-                cpf = input("CPF do professor a atualizar: ").strip()
+                mat = input("Matricula do professor a atualizar (ex: P100): ").strip().upper()
                 print("Deixe em branco os campos que nao deseja alterar.")
-                nome = ler_opcional("Novo nome: ")
+                cpf = ler_int("Novo CPF: ", opcional=True)
+                depto = ler_opcional("Novo departamento: ")
+                if depto:
+                    depto = depto.upper()
+                formacao = normalizar_formacao(ler_opcional("Nova formacao: "))
+                data_adm = ler_opcional("Nova data de admissao (AAAA-MM-DD): ")
                 jornada = ler_opcional("Novo tipo de jornada (20h, 40h, DE): ")
-                formacao = ler_opcional("Nova formacao (Graduacao, Especializacao, Mestrado, Doutorado): ")
                 salario = ler_float("Novo salario: ", opcional=True)
-                cod_depto = ler_opcional("Novo codigo de departamento: ")
-                if cod_depto:
-                    cod_depto = cod_depto.upper()
-                atualizado = professor.atualizar(cpf, nome, jornada, formacao, salario, cod_depto)
+                atualizado = professor.atualizar(mat, cpf, depto, formacao, data_adm, jornada, salario)
                 if atualizado:
                     print("\nProfessor atualizado:")
                     exibir_tabela([atualizado])
                 else:
                     print("\nProfessor nao encontrado.")
             elif op == "5":
-                cpf = input("CPF do professor a deletar: ").strip()
-                if professor.deletar(cpf):
+                mat = input("Matricula do professor a deletar: ").strip().upper()
+                if professor.deletar(mat):
                     print("\nProfessor removido.")
                 else:
                     print("\nProfessor nao encontrado.")
@@ -173,14 +204,11 @@ def menu_turma():
                 registro = turma.buscar_por_id(id_turma)
                 exibir_tabela([registro] if registro else [])
             elif op == "3":
-                cod_disc = input("Codigo da disciplina (ex: COMP0409): ").strip().upper()
-                ano = ler_int("Ano: ")
-                periodo = ler_int("Periodo (1 a 4): ")
-                codigo_turma = input("Codigo da turma (ex: T01): ").strip().upper()
-                vagas = ler_int("Vagas: ")
-                horario = ler_opcional("Horario (opcional): ")
-                local = ler_opcional("Local (opcional): ")
-                criada = turma.criar(cod_disc, ano, periodo, codigo_turma, vagas, horario, local)
+                cod_disc = input("Codigo da disciplina (ex: COMP0311): ").strip().upper()
+                numero = ler_int("Numero da turma (opcional): ", opcional=True)
+                ano = ler_int("Ano (ex: 2017 ou 2019, opcional): ", opcional=True)
+                semestre = ler_int("Semestre (ex: 1 ou 2, opcional): ", opcional=True)
+                criada = turma.criar(cod_disc, numero, ano, semestre)
                 print("\nTurma inserida:")
                 exibir_tabela([criada])
             elif op == "4":
@@ -189,15 +217,10 @@ def menu_turma():
                 cod_disc = ler_opcional("Novo codigo da disciplina: ")
                 if cod_disc:
                     cod_disc = cod_disc.upper()
+                numero = ler_int("Novo numero da turma: ", opcional=True)
                 ano = ler_int("Novo ano: ", opcional=True)
-                periodo = ler_int("Novo periodo: ", opcional=True)
-                codigo_turma = ler_opcional("Novo codigo da turma: ")
-                if codigo_turma:
-                    codigo_turma = codigo_turma.upper()
-                horario = ler_opcional("Novo horario: ")
-                local = ler_opcional("Novo local: ")
-                vagas = ler_int("Novas vagas: ", opcional=True)
-                atualizada = turma.atualizar(id_turma, cod_disc, ano, periodo, codigo_turma, horario, local, vagas)
+                semestre = ler_int("Novo semestre: ", opcional=True)
+                atualizada = turma.atualizar(id_turma, cod_disc, numero, ano, semestre)
                 if atualizada:
                     print("\nTurma atualizada:")
                     exibir_tabela([atualizada])
@@ -221,7 +244,7 @@ def menu_leciona():
     while True:
         print("\n--- LECIONA ---")
         print("1. Listar")
-        print("2. Buscar por professor (CPF)")
+        print("2. Buscar por professor (matricula)")
         print("3. Buscar por turma (ID)")
         print("4. Inserir")
         print("5. Atualizar")
@@ -233,33 +256,35 @@ def menu_leciona():
             if op == "1":
                 exibir_tabela(leciona.listar())
             elif op == "2":
-                cpf = input("CPF do professor: ").strip()
-                exibir_tabela(leciona.buscar_por_professor(cpf))
+                mat = input("Matricula do professor (ex: P100): ").strip().upper()
+                exibir_tabela(leciona.buscar_por_professor(mat))
             elif op == "3":
                 id_turma = ler_int("ID da turma: ")
                 exibir_tabela(leciona.buscar_por_turma(id_turma))
             elif op == "4":
-                cpf = input("CPF do professor: ").strip()
                 id_turma = ler_int("ID da turma: ")
-                criado = leciona.criar(cpf, id_turma)
+                mat = input("Matricula do professor (ex: P100): ").strip().upper()
+                criado = leciona.criar(id_turma, mat)
                 print("\nVinculo inserido:")
                 exibir_tabela([criado])
             elif op == "5":
-                cpf = input("CPF atual do professor: ").strip()
                 id_turma = ler_int("ID atual da turma: ")
+                mat = input("Matricula atual do professor: ").strip().upper()
                 print("Deixe em branco o campo que nao deseja alterar.")
-                novo_cpf = ler_opcional("Novo CPF do professor: ")
                 novo_id_turma = ler_int("Novo ID da turma: ", opcional=True)
-                atualizado = leciona.atualizar(cpf, id_turma, novo_cpf, novo_id_turma)
+                nova_mat = ler_opcional("Nova matricula do professor: ")
+                if nova_mat:
+                    nova_mat = nova_mat.upper()
+                atualizado = leciona.atualizar(id_turma, mat, novo_id_turma, nova_mat)
                 if atualizado:
                     print("\nVinculo atualizado:")
                     exibir_tabela([atualizado])
                 else:
                     print("\nRegistro nao encontrado.")
             elif op == "6":
-                cpf = input("CPF do professor: ").strip()
                 id_turma = ler_int("ID da turma: ")
-                if leciona.deletar(cpf, id_turma):
+                mat = input("Matricula do professor: ").strip().upper()
+                if leciona.deletar(id_turma, mat):
                     print("\nVinculo removido.")
                 else:
                     print("\nRegistro nao encontrado.")

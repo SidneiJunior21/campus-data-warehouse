@@ -87,121 +87,120 @@ def test_get_cursor_rollback_em_erro(monkeypatch):
 
 def test_crud_usuario(monkeypatch):
     registro = {
-        "cpf": "99999999900",
+        "cpf": 99999999900,
         "nome": "Joao Silva",
-        "email": "joao@ufs.br",
         "data_nascimento": "1990-01-15",
-        "telefone": "79999990000",
-        "endereco": "Aracaju",
+        "email": ["joao@ufs.br"],
+        "telefone": ["79999990000"],
+        "login": "joao",
+        "senha": "123",
     }
     cur = FakeCursor(fetchone_result=registro, fetchall_result=[registro], rowcount=1)
     _patch_cursor(monkeypatch, usuario, cur)
 
-    criado = usuario.criar("99999999900", "Joao Silva", "joao@ufs.br", "1990-01-15", "79999990000", "Aracaju")
-    assert criado["cpf"] == "99999999900"
+    criado = usuario.criar(99999999900, "Joao Silva", "1990-01-15", ["joao@ufs.br"], ["79999990000"], "joao", "123")
+    assert criado["cpf"] == 99999999900
     assert "INSERT INTO universidade.usuario" in cur.queries[-1][0]
 
-    lista = usuario.listar()
-    assert len(lista) == 1
-    assert "SELECT cpf" in cur.queries[-1][0]
+    assert len(usuario.listar()) == 1
+    assert usuario.buscar_por_cpf(99999999900)["login"] == "joao"
 
-    encontrado = usuario.buscar_por_cpf("99999999900")
-    assert encontrado["email"] == "joao@ufs.br"
-
-    atualizado = usuario.atualizar("99999999900", nome="Joao Atualizado")
+    atualizado = usuario.atualizar(99999999900, nome="Joao Atualizado")
     assert atualizado is not None
-    assert "UPDATE universidade.usuario" in cur.queries[-1][0]
-    assert cur.queries[-1][1] == ("Joao Atualizado", "99999999900")
+    assert cur.queries[-1][1] == ("Joao Atualizado", 99999999900)
 
-    assert usuario.deletar("99999999900") is True
-    assert "DELETE FROM universidade.usuario" in cur.queries[-1][0]
+    assert usuario.deletar(99999999900) is True
 
 
 def test_crud_professor(monkeypatch):
     registro = {
-        "cpf": "11111111100",
-        "nome": "Andre Britto",
-        "tipo_jornada": "DE",
+        "mat_professor": "P1600",
+        "cpf": 11111111100,
+        "departamento": "DCOMP",
         "formacao": "Doutorado",
-        "salario": 14500.0,
-        "cod_depto": "DCOMP",
+        "data_admissao": "2020-03-01",
+        "tipo_jornada_trabalho": "DE",
+        "salario": 6000.0,
     }
     cur = FakeCursor(fetchone_result=registro, fetchall_result=[registro], rowcount=1)
     _patch_cursor(monkeypatch, professor, cur)
 
-    criado = professor.criar("11111111100", "Andre Britto", "DE", "Doutorado", 14500.0, "DCOMP")
-    assert criado["cod_depto"] == "DCOMP"
+    criado = professor.criar("P1600", 11111111100, "DCOMP", "Doutorado", "2020-03-01", "DE", 6000.0)
+    assert criado["mat_professor"] == "P1600"
     assert "INSERT INTO universidade.professor" in cur.queries[-1][0]
 
     assert len(professor.listar()) == 1
-    assert professor.buscar_por_cpf("11111111100")["formacao"] == "Doutorado"
+    assert professor.buscar_por_matricula("P1600")["departamento"] == "DCOMP"
 
-    professor.atualizar("11111111100", salario=15000.0)
-    assert cur.queries[-1][1] == (15000.0, "11111111100")
+    professor.atualizar("P1600", salario=6500.0)
+    assert cur.queries[-1][1] == (6500.0, "P1600")
 
-    assert professor.deletar("11111111100") is True
+    assert professor.deletar("P1600") is True
 
 
 def test_crud_turma(monkeypatch):
     registro = {
-        "id_turma": 1,
-        "cod_disciplina": "COMP0409",
-        "ano": 2026,
-        "periodo": 1,
-        "codigo_turma": "T01",
-        "horario": "24T34",
-        "local": "Didatica VI",
-        "vagas": 40,
+        "id_turma": 28,
+        "cod_disc": "COMP0311",
+        "numero": 2,
+        "ano": 2019,
+        "semestre": 1,
     }
     cur = FakeCursor(fetchone_result=registro, fetchall_result=[registro], rowcount=1)
     _patch_cursor(monkeypatch, turma, cur)
 
-    criada = turma.criar("COMP0409", 2026, 1, "T01", 40, "24T34", "Didatica VI")
-    assert criada["id_turma"] == 1
+    criada = turma.criar("COMP0311", 2, 2019, 1)
+    assert criada["id_turma"] == 28
     assert "INSERT INTO universidade.turma" in cur.queries[-1][0]
 
     assert len(turma.listar()) == 1
-    assert turma.buscar_por_id(1)["codigo_turma"] == "T01"
+    assert turma.buscar_por_id(28)["cod_disc"] == "COMP0311"
 
-    turma.atualizar(1, vagas=45)
-    assert cur.queries[-1][1] == (45, 1)
+    turma.atualizar(28, numero=3)
+    assert cur.queries[-1][1] == (3, 28)
 
-    assert turma.deletar(1) is True
+    assert turma.deletar(28) is True
 
 
 def test_crud_leciona(monkeypatch):
-    registro = {"cpf_professor": "11111111100", "id_turma": 1}
+    registro = {"id_turma": 28, "mat_professor": "P100"}
     cur = FakeCursor(fetchone_result=registro, fetchall_result=[registro], rowcount=1)
     _patch_cursor(monkeypatch, leciona, cur)
 
-    criado = leciona.criar("11111111100", 1)
+    criado = leciona.criar(28, "P100")
     assert criado == registro
     assert "INSERT INTO universidade.leciona" in cur.queries[-1][0]
 
     assert len(leciona.listar()) == 1
-    assert len(leciona.buscar_por_professor("11111111100")) == 1
-    assert len(leciona.buscar_por_turma(1)) == 1
+    assert len(leciona.buscar_por_professor("P100")) == 1
+    assert len(leciona.buscar_por_turma(28)) == 1
 
-    leciona.atualizar("11111111100", 1, novo_id_turma=2)
-    assert cur.queries[-1][1] == ("11111111100", 2, "11111111100", 1)
+    leciona.atualizar(28, "P100", nova_mat_professor="P200")
+    assert cur.queries[-1][1] == (28, "P200", 28, "P100")
 
-    assert leciona.deletar("11111111100", 1) is True
+    assert leciona.deletar(28, "P100") is True
 
 
 def test_script_universidade_contem_todas_tabelas():
     sql_path = Path(__file__).resolve().parents[2] / "docs" / "universidade.sql"
     conteudo = sql_path.read_text(encoding="utf-8")
     tabelas = [
-        "usuario",
-        "departamento",
-        "curso",
-        "professor",
-        "estudante",
-        "vinculo",
-        "disciplina",
-        "turma",
-        "leciona",
-        "cursa",
+        "universidade.usuario",
+        "universidade.professor",
+        "universidade.departamento",
+        "universidade.curso",
+        "universidade.estudante",
+        "universidade.vinculo",
+        "universidade.projeto",
+        "universidade.plano",
+        "universidade.disciplina",
+        "universidade.semestre",
+        "universidade.sala",
+        "universidade.horario",
+        "universidade.turma",
+        "universidade.leciona",
+        "universidade.alocacao",
+        "universidade.cursa",
     ]
     for tabela in tabelas:
-        assert f"CREATE TABLE IF NOT EXISTS {tabela}" in conteudo
+        assert f"CREATE TABLE {tabela}" in conteudo
