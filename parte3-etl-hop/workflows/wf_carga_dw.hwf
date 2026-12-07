@@ -26,6 +26,34 @@
       <parameters />
     </action>
     <action>
+      <name>pl_stage_postgres</name>
+      <type>PIPELINE</type>
+      <filename>${PROJECT_HOME}/pipeline/pl_stage_postgres.hpl</filename>
+      <run_configuration>local</run_configuration>
+      <wait_until_finished>Y</wait_until_finished>
+      <exec_per_row>N</exec_per_row>
+      <clear_rows>N</clear_rows>
+      <clear_files>N</clear_files>
+      <set_logfile>N</set_logfile>
+      <xloc>360</xloc>
+      <yloc>100</yloc>
+      <parameters />
+    </action>
+    <action>
+      <name>pl_stage_mongodb</name>
+      <type>PIPELINE</type>
+      <filename>${PROJECT_HOME}/pipeline/pl_stage_mongodb.hpl</filename>
+      <run_configuration>local</run_configuration>
+      <wait_until_finished>Y</wait_until_finished>
+      <exec_per_row>N</exec_per_row>
+      <clear_rows>N</clear_rows>
+      <clear_files>N</clear_files>
+      <set_logfile>N</set_logfile>
+      <xloc>500</xloc>
+      <yloc>100</yloc>
+      <parameters />
+    </action>
+    <action>
       <name>pl_dim_departamento</name>
       <type>PIPELINE</type>
       <filename>${PROJECT_HOME}/pipeline/pl_dim_departamento.hpl</filename>
@@ -35,7 +63,7 @@
       <clear_rows>N</clear_rows>
       <clear_files>N</clear_files>
       <set_logfile>N</set_logfile>
-      <xloc>365</xloc>
+      <xloc>640</xloc>
       <yloc>100</yloc>
       <parameters />
     </action>
@@ -49,7 +77,7 @@
       <clear_rows>N</clear_rows>
       <clear_files>N</clear_files>
       <set_logfile>N</set_logfile>
-      <xloc>510</xloc>
+      <xloc>780</xloc>
       <yloc>100</yloc>
       <parameters />
     </action>
@@ -63,7 +91,7 @@
       <clear_rows>N</clear_rows>
       <clear_files>N</clear_files>
       <set_logfile>N</set_logfile>
-      <xloc>655</xloc>
+      <xloc>920</xloc>
       <yloc>100</yloc>
       <parameters />
     </action>
@@ -77,7 +105,7 @@
       <clear_rows>N</clear_rows>
       <clear_files>N</clear_files>
       <set_logfile>N</set_logfile>
-      <xloc>800</xloc>
+      <xloc>1060</xloc>
       <yloc>100</yloc>
       <parameters />
     </action>
@@ -91,7 +119,7 @@
       <clear_rows>N</clear_rows>
       <clear_files>N</clear_files>
       <set_logfile>N</set_logfile>
-      <xloc>945</xloc>
+      <xloc>1200</xloc>
       <yloc>100</yloc>
       <parameters />
     </action>
@@ -106,6 +134,20 @@
     </hop>
     <hop>
       <from>pl_stage_csv</from>
+      <to>pl_stage_postgres</to>
+      <enabled>Y</enabled>
+      <evaluation>Y</evaluation>
+      <unconditional>N</unconditional>
+    </hop>
+    <hop>
+      <from>pl_stage_postgres</from>
+      <to>pl_stage_mongodb</to>
+      <enabled>Y</enabled>
+      <evaluation>Y</evaluation>
+      <unconditional>N</unconditional>
+    </hop>
+    <hop>
+      <from>pl_stage_mongodb</from>
       <to>pl_dim_departamento</to>
       <enabled>Y</enabled>
       <evaluation>Y</evaluation>

@@ -4,17 +4,18 @@
     "POSTGRESQL": {
       "sshTunnelPort": "22",
       "sshTunnelUsePrivateKey": false,
-      "databaseName": "dw_universidade",
+      "databaseName": "${DW_DB}",
       "pluginId": "POSTGRESQL",
       "sshTunnelEnabled": false,
       "accessType": 0,
       "sshTunnelUsername": "",
-      "hostname": "localhost",
+      "hostname": "${DW_HOST}",
       "password": "${DW_PASSWORD}",
       "pluginName": "PostgreSQL",
-      "port": "5432",
+      "port": "${DW_PORT}",
       "sshTunnelHost": "",
       "attributes": {
+        "EXTRA_OPTION_POSTGRESQL.sslmode": "require",
         "SUPPORTS_TIMESTAMP_DATA_TYPE": "Y",
         "QUOTE_ALL_FIELDS": "N",
         "SUPPORTS_BOOLEAN_DATA_TYPE": "Y",
@@ -28,7 +29,7 @@
       "sshTunnelPassphrase": "",
       "sshTunnelPassword": "",
       "sshTunnelPrivateKeyFile": "",
-      "username": "etl_hop"
+      "username": "${DW_USER}"
     }
   },
   "name": "dw"

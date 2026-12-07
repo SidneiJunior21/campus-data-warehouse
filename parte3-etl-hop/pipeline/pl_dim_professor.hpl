@@ -11,7 +11,7 @@
     <created_user>-</created_user>
     <modified_user>-</modified_user>
     <created_date>2026/12/06 16:22:49.216</created_date>
-    <modified_date>2026/12/06 16:53:27.722</modified_date>
+    <modified_date>2026/12/07 00:32:00.000</modified_date>
     <created_hop_version>2.20.0</created_hop_version>
     <modified_hop_version>2.20.0</modified_hop_version>
   </info>
@@ -25,14 +25,69 @@
       <yloc>100</yloc>
     </GUI>
     <connection>dw</connection>
-    <sql>WITH carga AS (
-INSERT INTO dw.dim_professor(nome,jornada_trabalho,formacao,sk_departamento)
-SELECT DISTINCT ON (nome) nome,jornada,formacao,sk FROM (
- SELECT p.nome,p.tipo_jornada_trabalho jornada,p.formacao,coalesce(d.sk_departamento,nd.sk_departamento) sk,1 prioridade FROM stg.docentes p LEFT JOIN dw.dim_departamento d ON d.nome=p.lotacao CROSS JOIN (SELECT sk_departamento FROM dw.dim_departamento WHERE codigo='ND') nd
- UNION ALL SELECT btrim(n),NULL,NULL,nd.sk_departamento,2 FROM stg.turmas t CROSS JOIN LATERAL regexp_split_to_table(t.docentes, ',[[:space:]]*') n CROSS JOIN (SELECT sk_departamento FROM dw.dim_departamento WHERE codigo='ND') nd
-) q WHERE nullif(nome,'') IS NOT NULL ORDER BY nome,prioridade,sk,jornada,formacao
-ON CONFLICT(nome) DO UPDATE SET jornada_trabalho=excluded.jornada_trabalho,formacao=excluded.formacao,sk_departamento=excluded.sk_departamento
-RETURNING 1) SELECT count(*) AS linhas_afetadas FROM carga</sql>
+    <sql>WITH nd AS (
+  SELECT sk_departamento FROM dw.dim_departamento WHERE codigo = 'ND'
+),
+carga AS (
+INSERT INTO dw.dim_professor(nome, jornada_trabalho, formacao, sk_departamento)
+SELECT DISTINCT ON (nome) nome, jornada, formacao, sk
+FROM (
+  SELECT btrim(p.nome) AS nome,
+         btrim(p.tipo_jornada_trabalho) AS jornada,
+         btrim(p.formacao) AS formacao,
+         coalesce(d.sk_departamento, nd.sk_departamento) AS sk,
+         1 AS prioridade
+  FROM stg.docentes p
+  LEFT JOIN dw.dim_departamento d ON d.nome = btrim(p.lotacao)
+  CROSS JOIN nd
+  UNION ALL
+  SELECT btrim(p.nome),
+         CASE btrim(p.tipo_jornada_trabalho)
+           WHEN 'DE' THEN 'DEDICAÇÃO EXCLUSIVA'
+           WHEN '40h' THEN '40 HORAS SEMANAIS'
+           WHEN '20h' THEN '20 HORAS SEMANAIS'
+           ELSE upper(btrim(p.tipo_jornada_trabalho))
+         END,
+         upper(btrim(p.formacao)),
+         coalesce(d.sk_departamento, nd.sk_departamento),
+         2
+  FROM stg.pg_professor p
+  LEFT JOIN dw.dim_departamento d ON d.codigo = btrim(p.departamento)
+  CROSS JOIN nd
+  UNION ALL
+  SELECT btrim(coalesce(u.nome, mp.mat_professor)),
+         CASE btrim(mp.tipo_jornada_trabalho)
+           WHEN 'DE' THEN 'DEDICAÇÃO EXCLUSIVA'
+           WHEN '40h' THEN '40 HORAS SEMANAIS'
+           WHEN '20h' THEN '20 HORAS SEMANAIS'
+           ELSE upper(btrim(mp.tipo_jornada_trabalho))
+         END,
+         upper(btrim(mp.formacao)),
+         coalesce(d.sk_departamento, nd.sk_departamento),
+         3
+  FROM stg.mongo_professor mp
+  LEFT JOIN stg.mongo_usuario u ON u.cpf = mp.cpf
+  LEFT JOIN dw.dim_departamento d ON d.codigo = btrim(mp.departamento)
+  CROSS JOIN nd
+  UNION ALL
+  SELECT btrim(n), NULL, NULL, nd.sk_departamento, 4
+  FROM stg.turmas t
+  CROSS JOIN LATERAL regexp_split_to_table(t.docentes, ',[[:space:]]*') n
+  CROSS JOIN nd
+) q
+WHERE nullif(nome, '') IS NOT NULL
+ORDER BY nome, prioridade, sk, jornada, formacao
+ON CONFLICT (nome) DO UPDATE SET
+  jornada_trabalho = COALESCE(excluded.jornada_trabalho, dw.dim_professor.jornada_trabalho),
+  formacao = COALESCE(excluded.formacao, dw.dim_professor.formacao),
+  sk_departamento = CASE
+    WHEN excluded.sk_departamento = (SELECT sk_departamento FROM dw.dim_departamento WHERE codigo = 'ND')
+      AND dw.dim_professor.sk_departamento IS NOT NULL
+    THEN dw.dim_professor.sk_departamento
+    ELSE excluded.sk_departamento
+  END
+RETURNING 1)
+SELECT count(*) AS linhas_afetadas FROM carga</sql>
     <limit>0</limit>
     <execute_each_row>N</execute_each_row>
     <variables_active>N</variables_active>

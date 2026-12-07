@@ -11,7 +11,7 @@
     <created_user>-</created_user>
     <modified_user>-</modified_user>
     <created_date>2026/12/06 16:22:49.216</created_date>
-    <modified_date>2026/12/06 16:53:27.722</modified_date>
+    <modified_date>2026/12/07 00:32:00.000</modified_date>
     <created_hop_version>2.20.0</created_hop_version>
     <modified_hop_version>2.20.0</modified_hop_version>
   </info>
@@ -26,14 +26,31 @@
     </GUI>
     <connection>dw</connection>
     <sql>WITH carga AS (
-INSERT INTO dw.dim_departamento(codigo,nome)
-SELECT DISTINCT ON (codigo) codigo,nome FROM (
- SELECT sigla codigo,nome,1 prioridade FROM stg.unidades WHERE nullif(sigla,'') IS NOT NULL AND nullif(nome,'') IS NOT NULL
- UNION ALL SELECT departamento,departamento,2 FROM stg.componentes WHERE nullif(departamento,'') IS NOT NULL
- UNION ALL SELECT 'ND','NÃO INFORMADO',0
-) q ORDER BY codigo,prioridade,nome
-ON CONFLICT(codigo) DO UPDATE SET nome=excluded.nome
-RETURNING 1) SELECT count(*) AS linhas_afetadas FROM carga</sql>
+INSERT INTO dw.dim_departamento(codigo, nome)
+SELECT DISTINCT ON (codigo) codigo, nome
+FROM (
+  SELECT btrim(sigla) AS codigo, btrim(nome) AS nome, 1 AS prioridade
+  FROM stg.unidades
+  WHERE nullif(btrim(sigla), '') IS NOT NULL AND nullif(btrim(nome), '') IS NOT NULL
+  UNION ALL
+  SELECT btrim(cod_depto), btrim(nome), 2
+  FROM stg.pg_departamento
+  WHERE nullif(btrim(cod_depto), '') IS NOT NULL AND nullif(btrim(nome), '') IS NOT NULL
+  UNION ALL
+  SELECT btrim(cod_depto), btrim(nome), 3
+  FROM stg.mongo_departamento
+  WHERE nullif(btrim(cod_depto), '') IS NOT NULL AND nullif(btrim(nome), '') IS NOT NULL
+  UNION ALL
+  SELECT btrim(departamento), btrim(departamento), 4
+  FROM stg.componentes
+  WHERE nullif(btrim(departamento), '') IS NOT NULL
+  UNION ALL
+  SELECT 'ND', 'NÃO INFORMADO', 0
+) q
+ORDER BY codigo, prioridade, nome
+ON CONFLICT (codigo) DO UPDATE SET nome = excluded.nome
+RETURNING 1)
+SELECT count(*) AS linhas_afetadas FROM carga</sql>
     <limit>0</limit>
     <execute_each_row>N</execute_each_row>
     <variables_active>N</variables_active>

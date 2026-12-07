@@ -5,6 +5,21 @@
   "enforcingExecutionInHome": true,
   "parentProjectName": "",
   "config": {
-    "variables": []
+    "variables": [
+      { "name": "DW_HOST", "value": "universidade-pg.cfy53p0zdiuk.us-east-1.rds.amazonaws.com", "description": "Endpoint AWS RDS do Data Warehouse" },
+      { "name": "DW_PORT", "value": "5432", "description": "Porta PostgreSQL do DW" },
+      { "name": "DW_DB", "value": "dw_universidade", "description": "Banco do esquema estrela" },
+      { "name": "DW_USER", "value": "etl_hop", "description": "Usuario dedicado do ETL" },
+      { "name": "UNI_HOST", "value": "universidade-pg.cfy53p0zdiuk.us-east-1.rds.amazonaws.com", "description": "Endpoint AWS RDS da Parte 1" },
+      { "name": "UNI_PORT", "value": "5432", "description": "Porta PostgreSQL da Parte 1" },
+      { "name": "UNI_DB", "value": "bd_aula", "description": "Banco relacional da Parte 1" },
+      { "name": "UNI_USER", "value": "postgres", "description": "Usuario leitura da Parte 1" },
+      { "name": "MONGO_HOST", "value": "localhost", "description": "Host do MongoDB da Parte 2" },
+      { "name": "MONGO_PORT", "value": "27017", "description": "Porta do MongoDB" },
+      { "name": "MONGO_DB", "value": "universidade_nosql", "description": "Banco MongoDB da Parte 2" },
+      { "name": "MONGO_AUTH_DB", "value": "admin", "description": "Database de autenticacao MongoDB" },
+      { "name": "MONGO_USER", "value": "", "description": "Usuario MongoDB" },
+      { "name": "MONGO_URI", "value": "", "description": "Connection string opcional MongoDB" }
+    ]
   }
 }

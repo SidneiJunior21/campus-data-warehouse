@@ -11,7 +11,7 @@
     <created_user>-</created_user>
     <modified_user>-</modified_user>
     <created_date>2026/12/06 16:22:49.216</created_date>
-    <modified_date>2026/12/06 16:53:27.722</modified_date>
+    <modified_date>2026/12/07 00:32:00.000</modified_date>
     <created_hop_version>2.20.0</created_hop_version>
     <modified_hop_version>2.20.0</modified_hop_version>
   </info>
@@ -25,15 +25,103 @@
       <yloc>100</yloc>
     </GUI>
     <connection>dw</connection>
-    <sql>WITH carga AS (
-INSERT INTO dw.fato_turma(sk_professor,sk_disciplina,sk_departamento,sk_semestre,codigo_turma,fonte,num_matriculados,media_notas,num_aprovados,num_reprovados)
-SELECT p.sk_professor,d.sk_disciplina,d.sk_departamento,s.sk_semestre,t.codigo_turma,'CSV',sum(t.matriculados::integer),NULL,NULL,NULL
-FROM stg.turmas t CROSS JOIN LATERAL (SELECT DISTINCT btrim(n) nome FROM regexp_split_to_table(t.docentes, ',[[:space:]]*') n) x
-JOIN dw.dim_professor p ON p.nome=x.nome JOIN dw.dim_disciplina d ON d.codigo=t.codigo_componente JOIN dw.dim_semestre s ON s.ano::text=t.ano AND s.periodo::text=t.periodo
-WHERE t.situacao_turma='CONSOLIDADA' AND t.matriculados ~ '^[0-9]+$' AND nullif(t.codigo_turma,'') IS NOT NULL
-GROUP BY p.sk_professor,d.sk_disciplina,d.sk_departamento,s.sk_semestre,t.codigo_turma
-ON CONFLICT(sk_professor,sk_disciplina,sk_semestre,codigo_turma) DO UPDATE SET sk_departamento=excluded.sk_departamento,fonte=excluded.fonte,num_matriculados=excluded.num_matriculados,media_notas=excluded.media_notas,num_aprovados=excluded.num_aprovados,num_reprovados=excluded.num_reprovados
-RETURNING 1) SELECT count(*) AS linhas_afetadas FROM carga</sql>
+    <sql>WITH fontes AS (
+  SELECT p.sk_professor,
+         d.sk_disciplina,
+         d.sk_departamento,
+         s.sk_semestre,
+         btrim(t.codigo_turma) AS codigo_turma,
+         'CSV'::varchar(20) AS fonte,
+         sum(t.matriculados::integer) AS num_matriculados,
+         NULL::numeric(4,2) AS media_notas,
+         NULL::integer AS num_aprovados,
+         NULL::integer AS num_reprovados,
+         1 AS prioridade
+  FROM stg.turmas t
+  CROSS JOIN LATERAL (
+    SELECT DISTINCT btrim(n) AS nome
+    FROM regexp_split_to_table(t.docentes, ',[[:space:]]*') n
+  ) x
+  JOIN dw.dim_professor p ON p.nome = x.nome
+  JOIN dw.dim_disciplina d ON d.codigo = btrim(t.codigo_componente)
+  JOIN dw.dim_semestre s ON s.ano::text = t.ano AND s.periodo::text = t.periodo
+  WHERE t.situacao_turma = 'CONSOLIDADA'
+    AND t.matriculados ~ '^[0-9]+$'
+    AND nullif(btrim(t.codigo_turma), '') IS NOT NULL
+  GROUP BY p.sk_professor, d.sk_disciplina, d.sk_departamento, s.sk_semestre, btrim(t.codigo_turma)
+
+  UNION ALL
+
+  SELECT p.sk_professor,
+         d.sk_disciplina,
+         d.sk_departamento,
+         s.sk_semestre,
+         'TURMA ' || lpad(coalesce(t.numero, 1)::text, 2, '0') AS codigo_turma,
+         'POSTGRES'::varchar(20) AS fonte,
+         count(c.mat_estudante)::integer AS num_matriculados,
+         round(avg(c.nota)::numeric, 2)::numeric(4,2) AS media_notas,
+         CASE WHEN count(c.nota) &gt; 0 THEN count(*) FILTER (WHERE c.nota &gt;= 5)::integer END AS num_aprovados,
+         CASE WHEN count(c.nota) &gt; 0 THEN count(*) FILTER (WHERE c.nota &lt; 5)::integer END AS num_reprovados,
+         2 AS prioridade
+  FROM stg.pg_turma t
+  JOIN stg.pg_leciona l ON l.id_turma = t.id_turma
+  JOIN stg.pg_professor pr ON pr.mat_professor = l.mat_professor
+  JOIN dw.dim_professor p ON p.nome = btrim(pr.nome)
+  JOIN dw.dim_disciplina d ON d.codigo = btrim(t.cod_disc)
+  JOIN dw.dim_semestre s ON s.ano = t.ano AND s.periodo = t.semestre
+  LEFT JOIN stg.pg_cursa c ON c.id_turma = t.id_turma
+  GROUP BY p.sk_professor, d.sk_disciplina, d.sk_departamento, s.sk_semestre, t.numero
+
+  UNION ALL
+
+  SELECT p.sk_professor,
+         d.sk_disciplina,
+         d.sk_departamento,
+         s.sk_semestre,
+         'TURMA ' || lpad(coalesce(t.numero, 1)::text, 2, '0') AS codigo_turma,
+         'MONGODB'::varchar(20) AS fonte,
+         count(c.mat_estudante)::integer AS num_matriculados,
+         round(avg(c.nota)::numeric, 2)::numeric(4,2) AS media_notas,
+         CASE WHEN count(c.nota) &gt; 0 THEN count(*) FILTER (WHERE c.nota &gt;= 5)::integer END AS num_aprovados,
+         CASE WHEN count(c.nota) &gt; 0 THEN count(*) FILTER (WHERE c.nota &lt; 5)::integer END AS num_reprovados,
+         3 AS prioridade
+  FROM stg.mongo_turma t
+  JOIN stg.mongo_leciona l ON l.id_turma = t.id_turma
+  JOIN stg.mongo_professor mp ON mp.mat_professor = l.mat_professor
+  LEFT JOIN stg.mongo_usuario u ON u.cpf = mp.cpf
+  JOIN dw.dim_professor p ON p.nome = btrim(coalesce(u.nome, mp.mat_professor))
+  JOIN dw.dim_disciplina d ON d.codigo = btrim(t.cod_disc)
+  JOIN dw.dim_semestre s ON s.ano = t.ano AND s.periodo = t.semestre
+  LEFT JOIN stg.mongo_cursa c ON c.id_turma = t.id_turma
+  GROUP BY p.sk_professor, d.sk_disciplina, d.sk_departamento, s.sk_semestre, t.numero
+),
+dedup AS (
+  SELECT DISTINCT ON (sk_professor, sk_disciplina, sk_semestre, codigo_turma)
+         sk_professor, sk_disciplina, sk_departamento, sk_semestre, codigo_turma,
+         fonte, num_matriculados, media_notas, num_aprovados, num_reprovados
+  FROM fontes
+  ORDER BY sk_professor, sk_disciplina, sk_semestre, codigo_turma,
+           CASE WHEN media_notas IS NOT NULL THEN 0 ELSE 1 END,
+           prioridade
+),
+carga AS (
+  INSERT INTO dw.fato_turma(
+    sk_professor, sk_disciplina, sk_departamento, sk_semestre, codigo_turma,
+    fonte, num_matriculados, media_notas, num_aprovados, num_reprovados
+  )
+  SELECT sk_professor, sk_disciplina, sk_departamento, sk_semestre, codigo_turma,
+         fonte, num_matriculados, media_notas, num_aprovados, num_reprovados
+  FROM dedup
+  ON CONFLICT (sk_professor, sk_disciplina, sk_semestre, codigo_turma) DO UPDATE SET
+    sk_departamento = excluded.sk_departamento,
+    fonte = excluded.fonte,
+    num_matriculados = excluded.num_matriculados,
+    media_notas = COALESCE(excluded.media_notas, dw.fato_turma.media_notas),
+    num_aprovados = COALESCE(excluded.num_aprovados, dw.fato_turma.num_aprovados),
+    num_reprovados = COALESCE(excluded.num_reprovados, dw.fato_turma.num_reprovados)
+  RETURNING 1
+)
+SELECT count(*) AS linhas_afetadas FROM carga</sql>
     <limit>0</limit>
     <execute_each_row>N</execute_each_row>
     <variables_active>N</variables_active>
