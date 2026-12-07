@@ -1,15 +1,15 @@
 {
+  "connectionType": "SRV",
   "hostname": "${MONGO_HOST}",
   "port": "${MONGO_PORT}",
   "dbName": "${MONGO_DB}",
   "authenticationDatabaseName": "${MONGO_AUTH_DB}",
   "authenticationUser": "${MONGO_USER}",
   "authenticationPassword": "${MONGO_PASSWORD}",
-  "authenticationMechanism": "SCRAM-SHA-1",
+  "authenticationMechanism": "SCRAM_SHA_1",
+  "readPreference": "PRIMARY",
   "usingAllReplicaSetMembers": false,
-  "readPreference": "primary",
-  "useSslSocketFactory": true,
-  "useLegacyOptions": false,
-  "connectionString": "${MONGO_URI}",
+  "usingSslSocketFactory": true,
+  "journaled": false,
   "name": "mongo"
 }
