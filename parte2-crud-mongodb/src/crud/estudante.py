@@ -54,7 +54,7 @@ def atualizar(mat_estudante, cpf=None, mc=None, ano_ingresso=None, db=None):
 def deletar(mat_estudante, db=None):
     with resolve_db(db) as database:
         database.vinculo.update_many({"mat_estudante": mat_estudante}, {"$set": {"mat_estudante": None}})
-        database.plano.update_many({"mat_estudante": mat_estudante}, {"$set": {"mat_estudante": None}})
+        database.plano.delete_many({"mat_estudante": mat_estudante})
         database.cursa.delete_many({"mat_estudante": mat_estudante})
         res = database.estudante.delete_one({"mat_estudante": mat_estudante})
         return res.deleted_count > 0

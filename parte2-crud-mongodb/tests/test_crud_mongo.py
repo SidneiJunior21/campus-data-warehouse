@@ -7,7 +7,7 @@ from bson import ObjectId
 
 from src.crud import curso, estudante, usuario, vinculo
 from src.init_mongo import COLLECTION_SCHEMAS, UNIQUE_INDEXES, aplicar_esquema_e_indices
-from src.migrate_from_postgres import MIGRATION_SPECS, migrar_dados
+from src.migrate_from_postgres import MIGRATION_SPECS, migrar_dados, migrar_de_sql
 
 
 class FakeCursorResult:
@@ -171,6 +171,12 @@ def test_aplicar_esquema_e_indices():
     assert any(opts.get("unique") for _, opts in db.estudante.indexes)
     assert any(opts.get("unique") for _, opts in db.curso.indexes)
     assert any(opts.get("unique") for _, opts in db.vinculo.indexes)
+    login_idx = next(opts for _, opts in db.usuario.indexes if opts.get("name") == "uq_usuario_login")
+    assert "sparse" not in login_idx
+    assert login_idx["partialFilterExpression"] == {"login": {"$type": "string"}}
+    est_cpf_idx = next(opts for _, opts in db.estudante.indexes if opts.get("name") == "uq_estudante_cpf")
+    assert "sparse" not in est_cpf_idx
+    assert est_cpf_idx["partialFilterExpression"] == {"cpf": {"$type": "number"}}
 
 
 def test_migracao_postgres_para_mongodb_idempotente():
@@ -285,4 +291,65 @@ def test_integridade_referencial_estudante_curso_vinculo():
 
     assert vinculo.deletar(1, db=db) is True
     assert curso.deletar(1, db=db) is True
+
+    db.plano.insert_one({"id_projeto": 1, "mat_professor": "P100", "mat_estudante": "E101", "ano": 2024})
+    db.cursa.insert_one({"mat_estudante": "E101", "id_turma": 1, "nota": 9.0})
+    v2 = vinculo.criar("E101", None, "2022-05-01", "Ativo", db=db)
+
     assert estudante.deletar("E101", db=db) is True
+    assert db.plano.count_documents({"mat_estudante": "E101"}) == 0
+    assert db.plano.count_documents({"mat_estudante": None}) == 0
+    assert db.cursa.count_documents({"mat_estudante": "E101"}) == 0
+    assert vinculo.buscar_por_id(v2["idvinculo"], db=db)["mat_estudante"] is None
+
+
+def test_migracao_direto_do_sql_universidade():
+    db = FakeMongoDB()
+    resumo = migrar_de_sql(db)
+
+    assert resumo["departamento"] == 6
+    assert resumo["usuario"] == 28
+    assert resumo["professor"] == 15
+    assert resumo["estudante"] == 13
+    assert resumo["curso"] == 5
+    assert resumo["vinculo"] == 13
+    assert resumo["disciplina"] == 19
+    assert resumo["turma"] == 27
+    assert resumo["leciona"] == 22
+    assert resumo["cursa"] > 50
+
+    # Confere normalizacao de data com 1 digito ('1972/08/3' -> '1972-08-03'), arrays e UPDATE de chefe
+    prof_h = db.usuario.find_one({"cpf": 11111111107})
+    assert prof_h["data_nascimento"] == "1972-08-03"
+    paul = db.usuario.find_one({"cpf": 22222222202})
+    assert paul["email"] == ["bell@email.com"]
+    dcomp = db.departamento.find_one({"cod_depto": "DCOMP"})
+    assert dcomp["chefe"] == "P100"
+
+    # Garante que todos os documentos respeitam chaves unicas e campos obrigatorios do $jsonSchema
+    import re
+    for colecao, schema in COLLECTION_SCHEMAS.items():
+        docs = list(db[colecao].find())
+        for doc in docs:
+            for req in schema.get("required", []):
+                assert req in doc and doc[req] is not None, f"{colecao} sem {req}: {doc}"
+            for prop, rules in schema.get("properties", {}).items():
+                val = doc.get(prop)
+                if val is None:
+                    continue
+                if "enum" in rules:
+                    assert val in rules["enum"], f"{colecao}.{prop}={val} fora de enum"
+                if "maxLength" in rules and isinstance(val, str):
+                    assert len(val) <= rules["maxLength"], f"{colecao}.{prop}={val} excede maxLength"
+                if "pattern" in rules and isinstance(val, str):
+                    assert re.match(rules["pattern"], val), f"{colecao}.{prop}={val} falha pattern"
+        for keys, opts in UNIQUE_INDEXES.get(colecao, []):
+            if not opts.get("unique"):
+                continue
+            vistos = set()
+            for doc in docs:
+                tupla = tuple(doc.get(k) for k, _ in keys)
+                if any(v is None for v in tupla) and "partialFilterExpression" in opts:
+                    continue
+                assert tupla not in vistos, f"Chave duplicada em {colecao} ({opts.get('name')}): {tupla}"
+                vistos.add(tupla)

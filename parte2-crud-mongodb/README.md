@@ -25,7 +25,12 @@ pip install -r requirements.txt
 
 ```bash
 python -m src.init_mongo
+
+# Opção A: migrar direto do PostgreSQL (Parte 1 / RDS)
 python -m src.migrate_from_postgres
+
+# Opção B: carregar direto de docs/universidade.sql (sem depender do PostgreSQL)
+python -m src.migrate_from_postgres --from-sql
 ```
 
 ## Execução

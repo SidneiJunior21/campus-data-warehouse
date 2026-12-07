@@ -38,7 +38,7 @@ def get_pg_connection():
     return psycopg2.connect(
         host=os.getenv("PG_HOST", os.getenv("DB_HOST", "localhost")),
         port=int(os.getenv("PG_PORT", os.getenv("DB_PORT", "5432"))),
-        dbname=os.getenv("PG_NAME", os.getenv("DB_NAME", "universidade_db")),
+        dbname=os.getenv("PG_NAME", os.getenv("DB_NAME", "bd_aula")),
         user=os.getenv("PG_USER", os.getenv("DB_USER", "postgres")),
         password=os.getenv("PG_PASSWORD", os.getenv("DB_PASSWORD", "")),
         sslmode=os.getenv("PG_SSLMODE", os.getenv("DB_SSLMODE", "prefer")),

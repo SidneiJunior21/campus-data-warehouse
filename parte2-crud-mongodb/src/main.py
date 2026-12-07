@@ -37,8 +37,12 @@ def exibir_tabela(registros):
     if not registros:
         print("\nNenhum registro encontrado.")
         return
+    linhas = [
+        {k: (str(v) if isinstance(v, int) and not isinstance(v, bool) else v) for k, v in reg.items()}
+        for reg in registros
+    ]
     print()
-    print(tabulate(registros, headers="keys", tablefmt="psql"))
+    print(tabulate(linhas, headers="keys", tablefmt="psql", disable_numparse=True))
 
 
 def ler_opcional(prompt):
@@ -337,6 +341,7 @@ def main():
         print("4. CRUD Estudante")
         print("5. CRUD Curso")
         print("6. CRUD Vinculo")
+        print("7. Carregar dados iniciais direto de docs/universidade.sql (sem Postgres)")
         print("0. Sair")
         op = input("Escolha uma opcao: ").strip()
 
@@ -353,6 +358,8 @@ def main():
                 menu_curso()
             elif op == "6":
                 menu_vinculo()
+            elif op == "7":
+                executar_migracao(from_sql=True)
             elif op == "0":
                 break
             else:

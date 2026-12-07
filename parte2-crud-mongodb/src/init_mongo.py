@@ -1,5 +1,5 @@
 from pymongo import ASCENDING
-from pymongo.errors import CollectionInvalid
+from pymongo.errors import CollectionInvalid, OperationFailure
 
 from src.db import mongo_session
 
@@ -26,7 +26,11 @@ COLLECTION_SCHEMAS = {
             "cod_depto": {"bsonType": "string", "minLength": 1, "maxLength": 5},
             "nome": {"bsonType": "string", "minLength": 1, "maxLength": 50},
             "chefe": {"bsonType": ["string", "null"], "maxLength": 7},
-            "orcamento": {"bsonType": ["double", "int", "long", "decimal", "null"], "exclusiveMinimum": 0},
+            "orcamento": {
+                "bsonType": ["double", "int", "long", "decimal", "null"],
+                "minimum": 0,
+                "exclusiveMinimum": True,
+            },
             "comissal": {"bsonType": ["double", "int", "long", "decimal", "null"]},
         },
     },
@@ -193,14 +197,28 @@ COLLECTION_SCHEMAS = {
 UNIQUE_INDEXES = {
     "usuario": [
         ([("cpf", ASCENDING)], {"unique": True, "name": "uq_usuario_cpf"}),
-        ([("login", ASCENDING)], {"unique": True, "sparse": True, "name": "uq_usuario_login"}),
+        (
+            [("login", ASCENDING)],
+            {
+                "unique": True,
+                "partialFilterExpression": {"login": {"$type": "string"}},
+                "name": "uq_usuario_login",
+            },
+        ),
     ],
     "departamento": [
         ([("cod_depto", ASCENDING)], {"unique": True, "name": "uq_departamento_cod"}),
     ],
     "professor": [
         ([("mat_professor", ASCENDING)], {"unique": True, "name": "uq_professor_mat"}),
-        ([("cpf", ASCENDING)], {"unique": True, "sparse": True, "name": "uq_professor_cpf"}),
+        (
+            [("cpf", ASCENDING)],
+            {
+                "unique": True,
+                "partialFilterExpression": {"cpf": {"$type": "number"}},
+                "name": "uq_professor_cpf",
+            },
+        ),
     ],
     "curso": [
         ([("idcurso", ASCENDING)], {"unique": True, "name": "uq_curso_id"}),
@@ -211,7 +229,14 @@ UNIQUE_INDEXES = {
     ],
     "estudante": [
         ([("mat_estudante", ASCENDING)], {"unique": True, "name": "uq_estudante_mat"}),
-        ([("cpf", ASCENDING)], {"unique": True, "sparse": True, "name": "uq_estudante_cpf"}),
+        (
+            [("cpf", ASCENDING)],
+            {
+                "unique": True,
+                "partialFilterExpression": {"cpf": {"$type": "number"}},
+                "name": "uq_estudante_cpf",
+            },
+        ),
     ],
     "vinculo": [
         ([("idvinculo", ASCENDING)], {"unique": True, "name": "uq_vinculo_id"}),
@@ -247,7 +272,14 @@ UNIQUE_INDEXES = {
     ],
     "alocacao": [
         ([("id_turma", ASCENDING), ("id_horario", ASCENDING)], {"unique": True, "name": "uq_alocacao_pk"}),
-        ([("id_horario", ASCENDING), ("id_sala", ASCENDING)], {"unique": True, "sparse": True, "name": "uq_alocacao_sala"}),
+        (
+            [("id_horario", ASCENDING), ("id_sala", ASCENDING)],
+            {
+                "unique": True,
+                "partialFilterExpression": {"id_sala": {"$type": "number"}},
+                "name": "uq_alocacao_sala",
+            },
+        ),
     ],
     "cursa": [
         ([("mat_estudante", ASCENDING), ("id_turma", ASCENDING)], {"unique": True, "name": "uq_cursa_pk"}),
@@ -270,17 +302,30 @@ def aplicar_esquema_e_indices(db):
             except CollectionInvalid:
                 pass
         else:
-            db.command(
-                {
-                    "collMod": colecao,
-                    "validator": validator,
-                    "validationLevel": "strict",
-                    "validationAction": "error",
-                }
-            )
+            try:
+                db.command(
+                    {
+                        "collMod": colecao,
+                        "validator": validator,
+                        "validationLevel": "strict",
+                        "validationAction": "error",
+                    }
+                )
+            except OperationFailure as exc:
+                # No MongoDB Atlas M0 com role readWriteAnyDatabase, collMod nao e permitido (code 8000/13),
+                # mas a colecao ja foi criada com seu validator via create_collection.
+                if exc.code not in (13, 8000):
+                    raise
 
         for keys, opts in UNIQUE_INDEXES.get(colecao, []):
-            db[colecao].create_index(keys, **opts)
+            try:
+                db[colecao].create_index(keys, **opts)
+            except OperationFailure as exc:
+                if exc.code in (85, 86) and "name" in opts:
+                    db[colecao].drop_index(opts["name"])
+                    db[colecao].create_index(keys, **opts)
+                else:
+                    raise
 
 
 def inicializar_mongodb():
