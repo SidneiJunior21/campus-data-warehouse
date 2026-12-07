@@ -1,0 +1,5 @@
+.env
+.env.local
+*.log
+# Não versionar a conexão local com senha preenchida.
+metadata/rdbms/dw.local.json
