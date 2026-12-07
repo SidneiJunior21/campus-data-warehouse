@@ -9,6 +9,8 @@ def _normalizar_valor(valor):
     if isinstance(valor, (date, datetime)):
         return valor.strftime("%Y-%m-%d")
     if isinstance(valor, Decimal):
+        if valor == int(valor):
+            return int(valor)
         return float(valor)
     return valor
 
@@ -18,37 +20,34 @@ def _normalizar_linha(row):
 
 
 MIGRATION_SPECS = [
-    ("usuario", "SELECT cpf, nome, email, data_nascimento, telefone, endereco FROM universidade.usuario;", ("cpf",)),
-    ("departamento", "SELECT cod_depto, nome, orcamento FROM universidade.departamento;", ("cod_depto",)),
-    ("curso", "SELECT cod_curso, nome, cod_depto, carga_horaria FROM universidade.curso;", ("cod_curso",)),
+    ("usuario", "SELECT cpf, nome, data_nascimento, email, telefone, login, senha FROM universidade.usuario;", ("cpf",)),
+    ("departamento", "SELECT cod_depto, nome, chefe, orcamento, comissal FROM universidade.departamento;", ("cod_depto",)),
     (
         "professor",
-        "SELECT cpf, nome, tipo_jornada, formacao, salario, cod_depto FROM universidade.professor;",
-        ("cpf",),
+        "SELECT mat_professor, cpf, departamento, formacao, data_admissao, tipo_jornada_trabalho, salario FROM universidade.professor;",
+        ("mat_professor",),
     ),
-    ("estudante", "SELECT matricula, cpf, ano_ingresso FROM universidade.estudante;", ("matricula",)),
+    ("curso", "SELECT idCurso AS idcurso, nome, grau, turno, campus, nivel FROM universidade.curso;", ("idcurso",)),
+    ("estudante", "SELECT mat_estudante, cpf, MC AS mc, ano_ingresso FROM universidade.estudante;", ("mat_estudante",)),
     (
         "vinculo",
-        "SELECT id_vinculo AS id_vinculo_pg, matricula, cod_curso, data_inicio, data_fim, status FROM universidade.vinculo;",
-        ("matricula", "cod_curso", "data_inicio"),
+        "SELECT idVinculo AS idvinculo, mat_estudante, curso, data_entrada, status, data_saida FROM universidade.vinculo;",
+        ("idvinculo",),
     ),
-    (
-        "disciplina",
-        "SELECT cod_disciplina, nome, cod_depto, cr_total FROM universidade.disciplina;",
-        ("cod_disciplina",),
-    ),
-    (
-        "turma",
-        "SELECT id_turma AS id_turma_pg, cod_disciplina, ano, periodo, codigo_turma, horario, local, vagas FROM universidade.turma;",
-        ("cod_disciplina", "ano", "periodo", "codigo_turma"),
-    ),
-    ("leciona", "SELECT cpf_professor, id_turma AS id_turma_pg FROM universidade.leciona;", ("cpf_professor", "id_turma_pg")),
-    ("cursa", "SELECT matricula, id_turma AS id_turma_pg, nota FROM universidade.cursa;", ("matricula", "id_turma_pg")),
+    ("projeto", "SELECT id_projeto, descricao FROM universidade.projeto;", ("id_projeto",)),
+    ("plano", "SELECT id_projeto, mat_professor, mat_estudante, ano FROM universidade.plano;", ("mat_estudante", "ano")),
+    ("disciplina", "SELECT cod_disc, nome, pre_req, creditos, depto_responsavel FROM universidade.disciplina;", ("cod_disc",)),
+    ("semestre", "SELECT ano, semestre, data_inicio, data_fom FROM universidade.semestre;", ("ano", "semestre")),
+    ("sala", "SELECT id_sala, descricao FROM universidade.sala;", ("id_sala",)),
+    ("horario", "SELECT id_horario, dia, slot FROM universidade.horario;", ("id_horario",)),
+    ("turma", "SELECT id_turma, cod_disc, numero, ano, semestre FROM universidade.turma;", ("id_turma",)),
+    ("leciona", "SELECT id_turma, mat_professor FROM universidade.leciona;", ("id_turma", "mat_professor")),
+    ("alocacao", "SELECT id_turma, id_horario, id_sala FROM universidade.alocacao;", ("id_turma", "id_horario")),
+    ("cursa", "SELECT mat_estudante, id_turma, nota FROM universidade.cursa;", ("mat_estudante", "id_turma")),
 ]
 
 
 def migrar_dados(pg_cur, mongo_db):
-    """Migra todas as tabelas de `universidade` (PostgreSQL) para colecoes no MongoDB."""
     aplicar_esquema_e_indices(mongo_db)
     resumo = {}
 

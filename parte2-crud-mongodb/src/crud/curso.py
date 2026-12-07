@@ -1,21 +1,18 @@
 from pymongo import ASCENDING, ReturnDocument
 
-from src.crud._helpers import resolve_db, serializar_doc
+from src.crud._helpers import proximo_id, resolve_db, serializar_doc
 
 
-def _garantir_departamento_existe(database, cod_depto):
-    if not database.departamento.find_one({"cod_depto": cod_depto}):
-        raise ValueError(f"Integridade referencial: departamento '{cod_depto}' nao existe.")
-
-
-def criar(cod_curso, nome, cod_depto, carga_horaria, db=None):
+def criar(nome, turno, grau=None, campus=None, nivel=None, idcurso=None, db=None):
     with resolve_db(db) as database:
-        _garantir_departamento_existe(database, cod_depto)
+        curso_id = idcurso if idcurso is not None else proximo_id(database, "curso", "idcurso")
         doc = {
-            "cod_curso": cod_curso,
+            "idcurso": curso_id,
             "nome": nome,
-            "cod_depto": cod_depto,
-            "carga_horaria": carga_horaria,
+            "grau": grau,
+            "turno": turno,
+            "campus": campus,
+            "nivel": nivel,
         }
         res = database.curso.insert_one(doc)
         criado = database.curso.find_one({"_id": res.inserted_id})
@@ -24,41 +21,41 @@ def criar(cod_curso, nome, cod_depto, carga_horaria, db=None):
 
 def listar(db=None):
     with resolve_db(db) as database:
-        docs = database.curso.find().sort("nome", ASCENDING)
+        docs = database.curso.find().sort("idcurso", ASCENDING)
         return [serializar_doc(d) for d in docs]
 
 
-def buscar_por_codigo(cod_curso, db=None):
+def buscar_por_id(idcurso, db=None):
     with resolve_db(db) as database:
-        return serializar_doc(database.curso.find_one({"cod_curso": cod_curso}))
+        return serializar_doc(database.curso.find_one({"idcurso": idcurso}))
 
 
-def atualizar(cod_curso, nome=None, cod_depto=None, carga_horaria=None, db=None):
-    updates = {
-        k: v
-        for k, v in {"nome": nome, "cod_depto": cod_depto, "carga_horaria": carga_horaria}.items()
-        if v is not None
+def atualizar(idcurso, nome=None, grau=None, turno=None, campus=None, nivel=None, db=None):
+    campos = {
+        "nome": nome,
+        "grau": grau,
+        "turno": turno,
+        "campus": campus,
+        "nivel": nivel,
     }
+    updates = {k: v for k, v in campos.items() if v is not None}
     if not updates:
-        return buscar_por_codigo(cod_curso, db=db)
+        return buscar_por_id(idcurso, db=db)
 
     with resolve_db(db) as database:
-        if cod_depto is not None:
-            _garantir_departamento_existe(database, cod_depto)
         doc = database.curso.find_one_and_update(
-            {"cod_curso": cod_curso},
+            {"idcurso": idcurso},
             {"$set": updates},
             return_document=ReturnDocument.AFTER,
         )
         return serializar_doc(doc)
 
 
-def deletar(cod_curso, db=None):
-    """Bloqueia exclusao se houver vinculos apontando para o curso."""
+def deletar(idcurso, db=None):
     with resolve_db(db) as database:
-        if database.vinculo.count_documents({"cod_curso": cod_curso}) > 0:
+        if database.vinculo.count_documents({"curso": idcurso}) > 0:
             raise ValueError(
-                f"Integridade referencial: nao e possivel deletar o curso '{cod_curso}' pois existem vinculos associados."
+                f"Integridade referencial: nao e possivel deletar o curso '{idcurso}' pois existem vinculos associados."
             )
-        res = database.curso.delete_one({"cod_curso": cod_curso})
+        res = database.curso.delete_one({"idcurso": idcurso})
         return res.deleted_count > 0

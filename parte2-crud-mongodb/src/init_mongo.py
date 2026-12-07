@@ -4,118 +4,188 @@ from pymongo.errors import CollectionInvalid
 from src.db import mongo_session
 
 DATE_REGEX = r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
-CPF_REGEX = r"^[0-9]{11}$"
 
 COLLECTION_SCHEMAS = {
     "usuario": {
         "bsonType": "object",
-        "required": ["cpf", "nome", "email", "data_nascimento"],
+        "required": ["cpf", "nome"],
         "properties": {
-            "cpf": {"bsonType": "string", "pattern": CPF_REGEX},
-            "nome": {"bsonType": "string", "minLength": 1, "maxLength": 120},
-            "email": {"bsonType": "string", "minLength": 3, "maxLength": 120},
-            "data_nascimento": {"bsonType": "string", "pattern": DATE_REGEX},
-            "telefone": {"bsonType": ["string", "null"], "maxLength": 20},
-            "endereco": {"bsonType": ["string", "null"], "maxLength": 200},
+            "cpf": {"bsonType": ["int", "long"]},
+            "nome": {"bsonType": "string", "minLength": 1, "maxLength": 100},
+            "data_nascimento": {"bsonType": ["string", "null"], "pattern": DATE_REGEX},
+            "email": {"bsonType": ["array", "null"], "items": {"bsonType": "string"}},
+            "telefone": {"bsonType": ["array", "null"], "items": {"bsonType": "string"}},
+            "login": {"bsonType": ["string", "null"], "maxLength": 45},
+            "senha": {"bsonType": ["string", "null"], "maxLength": 32},
         },
     },
     "departamento": {
         "bsonType": "object",
-        "required": ["cod_depto", "nome", "orcamento"],
+        "required": ["cod_depto", "nome"],
         "properties": {
-            "cod_depto": {"bsonType": "string", "minLength": 1, "maxLength": 10},
-            "nome": {"bsonType": "string", "minLength": 1, "maxLength": 120},
-            "orcamento": {"bsonType": ["double", "int", "decimal"], "minimum": 0},
-        },
-    },
-    "curso": {
-        "bsonType": "object",
-        "required": ["cod_curso", "nome", "cod_depto", "carga_horaria"],
-        "properties": {
-            "cod_curso": {"bsonType": "string", "minLength": 1, "maxLength": 10},
-            "nome": {"bsonType": "string", "minLength": 1, "maxLength": 120},
-            "cod_depto": {"bsonType": "string", "minLength": 1, "maxLength": 10},
-            "carga_horaria": {"bsonType": "int", "minimum": 1},
+            "cod_depto": {"bsonType": "string", "minLength": 1, "maxLength": 5},
+            "nome": {"bsonType": "string", "minLength": 1, "maxLength": 50},
+            "chefe": {"bsonType": ["string", "null"], "maxLength": 7},
+            "orcamento": {"bsonType": ["double", "int", "long", "decimal", "null"], "exclusiveMinimum": 0},
+            "comissal": {"bsonType": ["double", "int", "long", "decimal", "null"]},
         },
     },
     "professor": {
         "bsonType": "object",
-        "required": ["cpf", "nome", "tipo_jornada", "formacao", "salario", "cod_depto"],
+        "required": ["mat_professor"],
         "properties": {
-            "cpf": {"bsonType": "string", "pattern": CPF_REGEX},
-            "nome": {"bsonType": "string", "minLength": 1, "maxLength": 120},
-            "tipo_jornada": {"bsonType": "string", "enum": ["20h", "40h", "DE"]},
+            "mat_professor": {"bsonType": "string", "minLength": 1, "maxLength": 7},
+            "cpf": {"bsonType": ["int", "long", "null"]},
+            "departamento": {"bsonType": ["string", "null"], "maxLength": 5},
             "formacao": {
-                "bsonType": "string",
-                "enum": ["Graduacao", "Especializacao", "Mestrado", "Doutorado"],
+                "bsonType": ["string", "null"],
+                "enum": ["Graduação", "Especialização", "Mestrado", "Doutorado", None],
             },
-            "salario": {"bsonType": ["double", "int", "decimal"], "exclusiveMinimum": 0},
-            "cod_depto": {"bsonType": "string", "minLength": 1, "maxLength": 10},
+            "data_admissao": {"bsonType": ["string", "null"], "pattern": DATE_REGEX},
+            "tipo_jornada_trabalho": {
+                "bsonType": ["string", "null"],
+                "enum": ["20h", "40h", "DE", None],
+            },
+            "salario": {"bsonType": ["double", "int", "long", "decimal", "null"]},
+        },
+    },
+    "curso": {
+        "bsonType": "object",
+        "required": ["idcurso", "nome", "turno"],
+        "properties": {
+            "idcurso": {"bsonType": ["int", "long"], "minimum": 1},
+            "nome": {"bsonType": "string", "minLength": 1, "maxLength": 100},
+            "grau": {
+                "bsonType": ["string", "null"],
+                "enum": ["Bacharelado", "Licenciatura Plena", None],
+            },
+            "turno": {
+                "bsonType": "string",
+                "enum": ["Matutino", "Vespertino", "Noturno", "Turno Indefinido"],
+            },
+            "campus": {"bsonType": ["string", "null"], "maxLength": 100},
+            "nivel": {
+                "bsonType": ["string", "null"],
+                "enum": ["Graduação", "Mestrado", "Doutorado", "Lato", None],
+            },
         },
     },
     "estudante": {
         "bsonType": "object",
-        "required": ["matricula", "cpf", "ano_ingresso"],
+        "required": ["mat_estudante"],
         "properties": {
-            "matricula": {"bsonType": "string", "minLength": 1, "maxLength": 15},
-            "cpf": {"bsonType": "string", "pattern": CPF_REGEX},
-            "ano_ingresso": {"bsonType": "int", "minimum": 1960},
+            "mat_estudante": {"bsonType": "string", "minLength": 1, "maxLength": 7},
+            "cpf": {"bsonType": ["int", "long", "null"]},
+            "mc": {"bsonType": ["double", "int", "long", "decimal", "null"]},
+            "ano_ingresso": {"bsonType": ["int", "long", "null"]},
         },
     },
     "vinculo": {
         "bsonType": "object",
-        "required": ["matricula", "cod_curso", "data_inicio", "status"],
+        "required": ["idvinculo"],
         "properties": {
-            "id_vinculo_pg": {"bsonType": ["int", "null"]},
-            "matricula": {"bsonType": "string", "minLength": 1, "maxLength": 15},
-            "cod_curso": {"bsonType": "string", "minLength": 1, "maxLength": 10},
-            "data_inicio": {"bsonType": "string", "pattern": DATE_REGEX},
-            "data_fim": {"bsonType": ["string", "null"], "pattern": DATE_REGEX},
+            "idvinculo": {"bsonType": ["int", "long"], "minimum": 1},
+            "mat_estudante": {"bsonType": ["string", "null"], "maxLength": 7},
+            "curso": {"bsonType": ["int", "long", "null"]},
+            "data_entrada": {"bsonType": ["string", "null"], "pattern": DATE_REGEX},
             "status": {
-                "bsonType": "string",
-                "enum": ["ATIVO", "TRANCADO", "CONCLUIDO", "CANCELADO"],
+                "bsonType": ["string", "null"],
+                "enum": ["Ativo", "Cancelada", "Formando", "Graduado", None],
             },
+            "data_saida": {"bsonType": ["string", "null"], "pattern": DATE_REGEX},
+        },
+    },
+    "projeto": {
+        "bsonType": "object",
+        "required": ["id_projeto"],
+        "properties": {
+            "id_projeto": {"bsonType": ["int", "long"]},
+            "descricao": {"bsonType": ["string", "null"]},
+        },
+    },
+    "plano": {
+        "bsonType": "object",
+        "required": ["mat_estudante", "ano"],
+        "properties": {
+            "id_projeto": {"bsonType": ["int", "long", "null"]},
+            "mat_professor": {"bsonType": ["string", "null"], "maxLength": 7},
+            "mat_estudante": {"bsonType": "string", "minLength": 1, "maxLength": 7},
+            "ano": {"bsonType": ["int", "long"]},
         },
     },
     "disciplina": {
         "bsonType": "object",
-        "required": ["cod_disciplina", "nome", "cod_depto", "cr_total"],
+        "required": ["cod_disc", "nome"],
         "properties": {
-            "cod_disciplina": {"bsonType": "string", "minLength": 1, "maxLength": 15},
-            "nome": {"bsonType": "string", "minLength": 1, "maxLength": 120},
-            "cod_depto": {"bsonType": "string", "minLength": 1, "maxLength": 10},
-            "cr_total": {"bsonType": "int", "minimum": 1},
+            "cod_disc": {"bsonType": "string", "minLength": 1, "maxLength": 8},
+            "nome": {"bsonType": "string", "minLength": 1, "maxLength": 40},
+            "pre_req": {"bsonType": ["string", "null"], "maxLength": 8},
+            "creditos": {"bsonType": ["int", "long", "null"], "minimum": 1, "maximum": 11},
+            "depto_responsavel": {"bsonType": ["string", "null"], "maxLength": 5},
+        },
+    },
+    "semestre": {
+        "bsonType": "object",
+        "required": ["ano", "semestre"],
+        "properties": {
+            "ano": {"bsonType": ["int", "long"]},
+            "semestre": {"bsonType": ["int", "long"]},
+            "data_inicio": {"bsonType": ["string", "null"], "pattern": DATE_REGEX},
+            "data_fom": {"bsonType": ["string", "null"], "pattern": DATE_REGEX},
+        },
+    },
+    "sala": {
+        "bsonType": "object",
+        "required": ["id_sala"],
+        "properties": {
+            "id_sala": {"bsonType": ["int", "long"]},
+            "descricao": {"bsonType": ["string", "null"]},
+        },
+    },
+    "horario": {
+        "bsonType": "object",
+        "required": ["id_horario", "dia", "slot"],
+        "properties": {
+            "id_horario": {"bsonType": ["int", "long"]},
+            "dia": {"bsonType": "string", "minLength": 1, "maxLength": 15},
+            "slot": {"bsonType": ["int", "long"]},
         },
     },
     "turma": {
         "bsonType": "object",
-        "required": ["cod_disciplina", "ano", "periodo", "codigo_turma", "vagas"],
+        "required": ["id_turma", "cod_disc"],
         "properties": {
-            "id_turma_pg": {"bsonType": ["int", "null"]},
-            "cod_disciplina": {"bsonType": "string", "minLength": 1, "maxLength": 15},
-            "ano": {"bsonType": "int", "minimum": 2000},
-            "periodo": {"bsonType": "int", "enum": [1, 2, 3, 4]},
-            "codigo_turma": {"bsonType": "string", "minLength": 1, "maxLength": 10},
-            "horario": {"bsonType": ["string", "null"], "maxLength": 40},
-            "local": {"bsonType": ["string", "null"], "maxLength": 60},
-            "vagas": {"bsonType": "int", "minimum": 1},
+            "id_turma": {"bsonType": ["int", "long"]},
+            "cod_disc": {"bsonType": "string", "minLength": 1, "maxLength": 8},
+            "numero": {"bsonType": ["int", "long", "null"]},
+            "ano": {"bsonType": ["int", "long", "null"]},
+            "semestre": {"bsonType": ["int", "long", "null"]},
         },
     },
     "leciona": {
         "bsonType": "object",
-        "required": ["cpf_professor", "id_turma_pg"],
+        "required": ["id_turma", "mat_professor"],
         "properties": {
-            "cpf_professor": {"bsonType": "string", "pattern": CPF_REGEX},
-            "id_turma_pg": {"bsonType": "int", "minimum": 1},
+            "id_turma": {"bsonType": ["int", "long"]},
+            "mat_professor": {"bsonType": "string", "minLength": 1, "maxLength": 7},
+        },
+    },
+    "alocacao": {
+        "bsonType": "object",
+        "required": ["id_turma", "id_horario"],
+        "properties": {
+            "id_turma": {"bsonType": ["int", "long"]},
+            "id_horario": {"bsonType": ["int", "long"]},
+            "id_sala": {"bsonType": ["int", "long", "null"]},
         },
     },
     "cursa": {
         "bsonType": "object",
-        "required": ["matricula", "id_turma_pg"],
+        "required": ["mat_estudante", "id_turma"],
         "properties": {
-            "matricula": {"bsonType": "string", "minLength": 1, "maxLength": 15},
-            "id_turma_pg": {"bsonType": "int", "minimum": 1},
-            "nota": {"bsonType": ["double", "int", "decimal", "null"], "minimum": 0, "maximum": 10},
+            "mat_estudante": {"bsonType": "string", "minLength": 1, "maxLength": 7},
+            "id_turma": {"bsonType": ["int", "long"]},
+            "nota": {"bsonType": ["double", "int", "long", "decimal", "null"]},
         },
     },
 }
@@ -123,49 +193,69 @@ COLLECTION_SCHEMAS = {
 UNIQUE_INDEXES = {
     "usuario": [
         ([("cpf", ASCENDING)], {"unique": True, "name": "uq_usuario_cpf"}),
-        ([("email", ASCENDING)], {"unique": True, "name": "uq_usuario_email"}),
+        ([("login", ASCENDING)], {"unique": True, "sparse": True, "name": "uq_usuario_login"}),
     ],
     "departamento": [
         ([("cod_depto", ASCENDING)], {"unique": True, "name": "uq_departamento_cod"}),
     ],
-    "curso": [
-        ([("cod_curso", ASCENDING)], {"unique": True, "name": "uq_curso_cod"}),
-    ],
     "professor": [
-        ([("cpf", ASCENDING)], {"unique": True, "name": "uq_professor_cpf"}),
+        ([("mat_professor", ASCENDING)], {"unique": True, "name": "uq_professor_mat"}),
+        ([("cpf", ASCENDING)], {"unique": True, "sparse": True, "name": "uq_professor_cpf"}),
+    ],
+    "curso": [
+        ([("idcurso", ASCENDING)], {"unique": True, "name": "uq_curso_id"}),
+        (
+            [("nome", ASCENDING), ("turno", ASCENDING), ("campus", ASCENDING), ("nivel", ASCENDING)],
+            {"unique": True, "name": "uq_curso_natural"},
+        ),
     ],
     "estudante": [
-        ([("matricula", ASCENDING)], {"unique": True, "name": "uq_estudante_matricula"}),
-        ([("cpf", ASCENDING)], {"unique": True, "name": "uq_estudante_cpf"}),
+        ([("mat_estudante", ASCENDING)], {"unique": True, "name": "uq_estudante_mat"}),
+        ([("cpf", ASCENDING)], {"unique": True, "sparse": True, "name": "uq_estudante_cpf"}),
     ],
     "vinculo": [
-        ([("matricula", ASCENDING), ("cod_curso", ASCENDING), ("data_inicio", ASCENDING)], {"name": "idx_vinculo_lookup"}),
+        ([("idvinculo", ASCENDING)], {"unique": True, "name": "uq_vinculo_id"}),
+        ([("mat_estudante", ASCENDING), ("curso", ASCENDING)], {"name": "idx_vinculo_lookup"}),
+    ],
+    "projeto": [
+        ([("id_projeto", ASCENDING)], {"unique": True, "name": "uq_projeto_id"}),
+    ],
+    "plano": [
+        ([("mat_estudante", ASCENDING), ("ano", ASCENDING)], {"unique": True, "name": "uq_plano_pk"}),
     ],
     "disciplina": [
-        ([("cod_disciplina", ASCENDING)], {"unique": True, "name": "uq_disciplina_cod"}),
+        ([("cod_disc", ASCENDING)], {"unique": True, "name": "uq_disciplina_cod"}),
+    ],
+    "semestre": [
+        ([("ano", ASCENDING), ("semestre", ASCENDING)], {"unique": True, "name": "uq_semestre_pk"}),
+    ],
+    "sala": [
+        ([("id_sala", ASCENDING)], {"unique": True, "name": "uq_sala_id"}),
+    ],
+    "horario": [
+        ([("id_horario", ASCENDING)], {"unique": True, "name": "uq_horario_id"}),
     ],
     "turma": [
+        ([("id_turma", ASCENDING)], {"unique": True, "name": "uq_turma_id"}),
         (
-            [
-                ("cod_disciplina", ASCENDING),
-                ("ano", ASCENDING),
-                ("periodo", ASCENDING),
-                ("codigo_turma", ASCENDING),
-            ],
+            [("cod_disc", ASCENDING), ("numero", ASCENDING), ("semestre", ASCENDING), ("ano", ASCENDING)],
             {"unique": True, "name": "uq_turma_oferta"},
         ),
     ],
     "leciona": [
-        ([("cpf_professor", ASCENDING), ("id_turma_pg", ASCENDING)], {"unique": True, "name": "uq_leciona_pk"}),
+        ([("id_turma", ASCENDING), ("mat_professor", ASCENDING)], {"unique": True, "name": "uq_leciona_pk"}),
+    ],
+    "alocacao": [
+        ([("id_turma", ASCENDING), ("id_horario", ASCENDING)], {"unique": True, "name": "uq_alocacao_pk"}),
+        ([("id_horario", ASCENDING), ("id_sala", ASCENDING)], {"unique": True, "sparse": True, "name": "uq_alocacao_sala"}),
     ],
     "cursa": [
-        ([("matricula", ASCENDING), ("id_turma_pg", ASCENDING)], {"unique": True, "name": "uq_cursa_pk"}),
+        ([("mat_estudante", ASCENDING), ("id_turma", ASCENDING)], {"unique": True, "name": "uq_cursa_pk"}),
     ],
 }
 
 
 def aplicar_esquema_e_indices(db):
-    """Cria ou atualiza validadores $jsonSchema e indices unicos em todas as colecoes."""
     existentes = set(db.list_collection_names())
     for colecao, schema in COLLECTION_SCHEMAS.items():
         validator = {"$jsonSchema": schema}

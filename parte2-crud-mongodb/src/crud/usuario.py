@@ -3,14 +3,15 @@ from pymongo import ASCENDING, ReturnDocument
 from src.crud._helpers import resolve_db, serializar_doc
 
 
-def criar(cpf, nome, email, data_nascimento, telefone=None, endereco=None, db=None):
+def criar(cpf, nome, data_nascimento=None, email=None, telefone=None, login=None, senha=None, db=None):
     doc = {
         "cpf": cpf,
         "nome": nome,
-        "email": email,
         "data_nascimento": data_nascimento,
+        "email": email,
         "telefone": telefone,
-        "endereco": endereco,
+        "login": login,
+        "senha": senha,
     }
     with resolve_db(db) as database:
         res = database.usuario.insert_one(doc)
@@ -29,13 +30,14 @@ def buscar_por_cpf(cpf, db=None):
         return serializar_doc(database.usuario.find_one({"cpf": cpf}))
 
 
-def atualizar(cpf, nome=None, email=None, data_nascimento=None, telefone=None, endereco=None, db=None):
+def atualizar(cpf, nome=None, data_nascimento=None, email=None, telefone=None, login=None, senha=None, db=None):
     campos = {
         "nome": nome,
-        "email": email,
         "data_nascimento": data_nascimento,
+        "email": email,
         "telefone": telefone,
-        "endereco": endereco,
+        "login": login,
+        "senha": senha,
     }
     updates = {k: v for k, v in campos.items() if v is not None}
     if not updates:
@@ -51,18 +53,8 @@ def atualizar(cpf, nome=None, email=None, data_nascimento=None, telefone=None, e
 
 
 def deletar(cpf, db=None):
-    """Remove usuario e aplica exclusao em cascata em estudante/professor vinculados."""
     with resolve_db(db) as database:
-        estudantes = list(database.estudante.find({"cpf": cpf}, {"matricula": 1}))
-        matriculas = [e["matricula"] for e in estudantes if "matricula" in e]
-        if matriculas:
-            database.vinculo.delete_many({"matricula": {"$in": matriculas}})
-            database.cursa.delete_many({"matricula": {"$in": matriculas}})
-            database.estudante.delete_many({"cpf": cpf})
-
-        if database.professor.find_one({"cpf": cpf}):
-            database.leciona.delete_many({"cpf_professor": cpf})
-            database.professor.delete_many({"cpf": cpf})
-
+        database.estudante.update_many({"cpf": cpf}, {"$set": {"cpf": None}})
+        database.professor.update_many({"cpf": cpf}, {"$set": {"cpf": None}})
         res = database.usuario.delete_one({"cpf": cpf})
         return res.deleted_count > 0

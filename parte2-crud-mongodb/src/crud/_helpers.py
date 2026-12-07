@@ -1,14 +1,12 @@
 from contextlib import contextmanager
 
-from bson import ObjectId
-from bson.errors import InvalidId
+from pymongo import DESCENDING
 
 from src.db import mongo_session
 
 
 @contextmanager
 def resolve_db(db=None):
-    """Reutiliza instancia de DB injetada (testes) ou abre sessao MongoDB."""
     if db is not None:
         yield db
     else:
@@ -17,7 +15,6 @@ def resolve_db(db=None):
 
 
 def serializar_doc(doc):
-    """Converte ObjectId para string para exibicao e testes."""
     if doc is None:
         return None
     resultado = dict(doc)
@@ -26,9 +23,8 @@ def serializar_doc(doc):
     return resultado
 
 
-def parse_object_id(raw_id):
-    """Converte string hexadecimal em ObjectId, lancando ValueError se invalido."""
-    try:
-        return ObjectId(str(raw_id))
-    except (InvalidId, TypeError) as exc:
-        raise ValueError(f"ID de documento invalido: '{raw_id}'.") from exc
+def proximo_id(database, colecao, campo):
+    ultimo = next(iter(database[colecao].find({}, {campo: 1}).sort(campo, DESCENDING)), None)
+    if not ultimo or ultimo.get(campo) is None:
+        return 1
+    return int(ultimo[campo]) + 1

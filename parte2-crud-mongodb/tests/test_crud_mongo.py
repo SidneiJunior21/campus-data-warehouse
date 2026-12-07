@@ -77,6 +77,14 @@ class FakeCollection:
                 return dict(d)
         return None
 
+    def update_many(self, filtro, update):
+        count = 0
+        for d in self.docs:
+            if self._matches(d, filtro):
+                d.update(update.get("$set", {}))
+                count += 1
+        return SimpleNamespace(modified_count=count)
+
     def delete_one(self, filtro):
         for i, d in enumerate(self.docs):
             if self._matches(d, filtro):
@@ -131,17 +139,23 @@ class FakePgCursor:
         return self._current_rows
 
 
-def test_esquema_cobre_todas_as_10_tabelas():
+def test_esquema_cobre_todas_as_16_tabelas():
     esperadas = {
         "usuario",
         "departamento",
-        "curso",
         "professor",
+        "curso",
         "estudante",
         "vinculo",
+        "projeto",
+        "plano",
         "disciplina",
+        "semestre",
+        "sala",
+        "horario",
         "turma",
         "leciona",
+        "alocacao",
         "cursa",
     }
     assert set(COLLECTION_SCHEMAS.keys()) == esperadas
@@ -152,10 +166,11 @@ def test_esquema_cobre_todas_as_10_tabelas():
 def test_aplicar_esquema_e_indices():
     db = FakeMongoDB()
     aplicar_esquema_e_indices(db)
-    assert len(db.created_validators) == 10
+    assert len(db.created_validators) == 16
     assert any(opts.get("unique") for _, opts in db.usuario.indexes)
     assert any(opts.get("unique") for _, opts in db.estudante.indexes)
     assert any(opts.get("unique") for _, opts in db.curso.indexes)
+    assert any(opts.get("unique") for _, opts in db.vinculo.indexes)
 
 
 def test_migracao_postgres_para_mongodb_idempotente():
@@ -164,25 +179,50 @@ def test_migracao_postgres_para_mongodb_idempotente():
         {
             "usuario": [
                 {
-                    "cpf": "33333333300",
-                    "nome": "Lucas Ferreira",
-                    "email": "lucas@ufs.br",
-                    "data_nascimento": date(2002, 3, 10),
+                    "cpf": Decimal("22222222201"),
+                    "nome": "Steve Jobs",
+                    "data_nascimento": date(1990, 3, 5),
+                    "email": ["steve@email.com", "steve@apple.com"],
                     "telefone": None,
-                    "endereco": "Aracaju",
+                    "login": "steve",
+                    "senha": "s1",
                 }
             ],
-            "departamento": [{"cod_depto": "DCOMP", "nome": "Computacao", "orcamento": Decimal("150000.00")}],
-            "curso": [{"cod_curso": "CC", "nome": "Ciencia da Computacao", "cod_depto": "DCOMP", "carga_horaria": 3200}],
-            "estudante": [{"matricula": "20220001001", "cpf": "33333333300", "ano_ingresso": 2022}],
+            "departamento": [
+                {
+                    "cod_depto": "DCOMP",
+                    "nome": "Departamento de Computação",
+                    "chefe": "P100",
+                    "orcamento": Decimal("10000.00"),
+                    "comissal": 1000.0,
+                }
+            ],
+            "curso": [
+                {
+                    "idcurso": 1,
+                    "nome": "Ciência da Computação",
+                    "grau": "Bacharelado",
+                    "turno": "Vespertino",
+                    "campus": "São Cristóvão",
+                    "nivel": "Graduação",
+                }
+            ],
+            "estudante": [
+                {
+                    "mat_estudante": "E101",
+                    "cpf": Decimal("22222222201"),
+                    "mc": Decimal("7.5"),
+                    "ano_ingresso": 2021,
+                }
+            ],
             "vinculo": [
                 {
-                    "id_vinculo_pg": 1,
-                    "matricula": "20220001001",
-                    "cod_curso": "CC",
-                    "data_inicio": date(2022, 5, 1),
-                    "data_fim": None,
-                    "status": "ATIVO",
+                    "idvinculo": 1,
+                    "mat_estudante": "E101",
+                    "curso": 1,
+                    "data_entrada": None,
+                    "status": "Ativo",
+                    "data_saida": None,
                 }
             ],
         }
@@ -194,58 +234,55 @@ def test_migracao_postgres_para_mongodb_idempotente():
     assert resumo1["usuario"] == 1
     assert resumo2["usuario"] == 1
     assert db.usuario.count_documents({}) == 1
-    doc_usuario = db.usuario.find_one({"cpf": "33333333300"})
-    assert doc_usuario["data_nascimento"] == "2002-03-10"
-    assert isinstance(db.departamento.find_one({"cod_depto": "DCOMP"})["orcamento"], float)
+    doc_usuario = db.usuario.find_one({"cpf": 22222222201})
+    assert doc_usuario["data_nascimento"] == "1990-03-05"
+    assert isinstance(doc_usuario["cpf"], int)
+    assert doc_usuario["email"] == ["steve@email.com", "steve@apple.com"]
+    assert db.estudante.find_one({"mat_estudante": "E101"})["mc"] == 7.5
 
 
-def test_crud_usuario_e_cascata():
+def test_crud_usuario_e_set_null():
     db = FakeMongoDB()
-    criado = usuario.criar("33333333300", "Lucas", "lucas@ufs.br", "2002-03-10", db=db)
-    assert criado["cpf"] == "33333333300"
+    criado = usuario.criar(
+        22222222201, "Steve Jobs", "1990-03-05", ["steve@email.com"], None, "steve", "s1", db=db
+    )
+    assert criado["cpf"] == 22222222201
 
-    atualizado = usuario.atualizar("33333333300", nome="Lucas Ferreira", db=db)
-    assert atualizado["nome"] == "Lucas Ferreira"
+    atualizado = usuario.atualizar(22222222201, nome="Steve P. Jobs", db=db)
+    assert atualizado["nome"] == "Steve P. Jobs"
 
-    db.departamento.insert_one({"cod_depto": "DCOMP", "nome": "Computacao", "orcamento": 1000.0})
-    curso.criar("CC", "Ciencia da Computacao", "DCOMP", 3200, db=db)
-    estudante.criar("20220001001", "33333333300", 2022, db=db)
-    vinculo.criar("20220001001", "CC", "2022-05-01", "ATIVO", db=db)
-
-    assert usuario.deletar("33333333300", db=db) is True
-    assert estudante.buscar_por_matricula("20220001001", db=db) is None
-    assert vinculo.listar(db=db) == []
+    estudante.criar("E101", 22222222201, 7.0, 2021, db=db)
+    assert usuario.deletar(22222222201, db=db) is True
+    assert estudante.buscar_por_matricula("E101", db=db)["cpf"] is None
 
 
 def test_integridade_referencial_estudante_curso_vinculo():
     db = FakeMongoDB()
 
     with pytest.raises(ValueError, match="usuario"):
-        estudante.criar("20220001001", "99999999999", 2022, db=db)
+        estudante.criar("E101", 99999999999, 7.0, 2021, db=db)
 
-    with pytest.raises(ValueError, match="departamento"):
-        curso.criar("CC", "Ciencia da Computacao", "INEXISTENTE", 3200, db=db)
-
-    usuario.criar("33333333300", "Lucas", "lucas@ufs.br", "2002-03-10", db=db)
-    db.departamento.insert_one({"cod_depto": "DCOMP", "nome": "Computacao", "orcamento": 1000.0})
-    estudante.criar("20220001001", "33333333300", 2022, db=db)
-    curso.criar("CC", "Ciencia da Computacao", "DCOMP", 3200, db=db)
+    usuario.criar(22222222201, "Steve Jobs", "1990-03-05", db=db)
+    estudante.criar("E101", 22222222201, 7.0, 2021, db=db)
+    c = curso.criar("Ciência da Computação", "Vespertino", "Bacharelado", "São Cristóvão", "Graduação", db=db)
+    assert c["idcurso"] == 1
 
     with pytest.raises(ValueError, match="estudante"):
-        vinculo.criar("00000000000", "CC", "2022-05-01", "ATIVO", db=db)
+        vinculo.criar("E999", 1, "2021-05-01", "Ativo", db=db)
 
     with pytest.raises(ValueError, match="curso"):
-        vinculo.criar("20220001001", "NAO_EXISTE", "2022-05-01", "ATIVO", db=db)
+        vinculo.criar("E101", 999, "2021-05-01", "Ativo", db=db)
 
-    v = vinculo.criar("20220001001", "CC", "2022-05-01", "ATIVO", db=db)
-    assert v["status"] == "ATIVO"
+    v = vinculo.criar("E101", 1, "2021-05-01", "Ativo", db=db)
+    assert v["idvinculo"] == 1
+    assert v["status"] == "Ativo"
 
-    # Curso com vinculo ativo nao pode ser deletado
     with pytest.raises(ValueError, match="vinculos associados"):
-        curso.deletar("CC", db=db)
+        curso.deletar(1, db=db)
 
-    v_atualizado = vinculo.atualizar(v["_id"], status="CONCLUIDO", data_fim="2026-11-29", db=db)
-    assert v_atualizado["status"] == "CONCLUIDO"
+    v_atualizado = vinculo.atualizar(1, status="Graduado", data_saida="2025-12-01", db=db)
+    assert v_atualizado["status"] == "Graduado"
 
-    assert vinculo.deletar(v["_id"], db=db) is True
-    assert curso.deletar("CC", db=db) is True
+    assert vinculo.deletar(1, db=db) is True
+    assert curso.deletar(1, db=db) is True
+    assert estudante.deletar("E101", db=db) is True
